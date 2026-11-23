@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hikari</string>
+    <string name="unofficial_hint">Inoffizieller Client. Nicht mit Crunchyroll verbunden.</string>
+
+    <!-- Login -->
+    <string name="login_title">Willkommen bei Hikari</string>
+    <string name="login_subtitle">Melde dich mit deinem Crunchyroll-Konto an.</string>
+    <string name="login_email">E-Mail</string>
+    <string name="login_password">Passwort</string>
+    <string name="login_show_password">Passwort anzeigen</string>
+    <string name="login_hide_password">Passwort verbergen</string>
+    <string name="login_submit">Anmelden</string>
+    <string name="login_demo">Demo ohne Konto ausprobieren</string>
+    <string name="login_privacy">Dein Passwort geht direkt an Crunchyroll und wird nie gespeichert.</string>
+    <string name="login_error_credentials">E-Mail oder Passwort ist falsch.</string>
+    <string name="login_error_client">Crunchyroll hat die App-Kennung abgelehnt. Bitte später erneut versuchen.</string>
+    <string name="login_error_credentials_unavailable">Die Client-Kennung konnte nicht geladen werden. Prüfe deine Verbindung.</string>
+    <string name="login_session_expired">Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.</string>
+    <string name="login_client_changed">Die App-Kennung hat sich geändert. Bitte melde dich erneut an.</string>
+    <string name="login_fields_required">Bitte E-Mail und Passwort eingeben.</string>
+
+    <!-- Profiles -->
+    <string name="profiles_title">Wer schaut?</string>
+    <string name="profiles_primary">Hauptprofil</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Start</string>
+    <string name="nav_search">Suche</string>
+    <string name="nav_profile">Profil</string>
+
+    <!-- Home -->
+    <string name="home_continue">Weiterschauen</string>
+    <string name="home_watchlist">Deine Watchlist</string>
+    <string name="home_popular">Beliebt</string>
+    <string name="home_empty">Hier ist noch nichts. Zieh nach unten, um zu aktualisieren.</string>
+    <string name="home_offline_banner">Offline – du siehst gespeicherte Inhalte.</string>
+    <string name="home_details">Details</string>
+    <string name="remaining_minutes">noch %1$d Min.</string>
+    <string name="demo_badge">Demo</string>
+
+    <!-- Search -->
+    <string name="search_hint">Serien suchen</string>
+    <string name="search_clear">Suche löschen</string>
+    <string name="search_start">Finde deine nächste Lieblingsserie.</string>
+    <string name="search_no_results">Keine Treffer für „%1$s“.</string>
+
+    <!-- Detail -->
+    <string name="detail_add_watchlist">Zur Watchlist</string>
+    <string name="detail_in_watchlist">In der Watchlist</string>
+    <string name="detail_watchlist_failed">Watchlist konnte nicht geändert werden.</string>
+    <string name="detail_more">Mehr anzeigen</string>
+    <string name="detail_less">Weniger anzeigen</string>
+    <string name="detail_seasons">Staffeln</string>
+    <string name="detail_season_n">Staffel %1$s</string>
+    <string name="detail_episode_n">Folge %1$s</string>
+    <string name="detail_minutes">%1$d Min.</string>
+    <string name="detail_no_episodes">Für diese Staffel sind keine Folgen verfügbar.</string>
+    <string name="detail_player_soon">Der Player kommt in Phase 2.</string>
+    <string name="detail_watched">Gesehen</string>
+    <string name="detail_premium">Premium</string>
+    <string name="detail_episodes_count">%1$d Folgen</string>
+    <string name="detail_simulcast">Simulcast</string>
+    <string name="detail_dub">Synchro</string>
+    <string name="detail_sub">Untertitel</string>
+    <string name="back">Zurück</string>
+
+    <!-- States -->
+    <string name="state_retry">Erneut versuchen</string>
+    <string name="state_offline_title">Keine Verbindung</string>
+    <string name="state_offline_body">Prüfe deine Internetverbindung und versuche es erneut.</string>
+    <string name="state_timeout_body">Der Server antwortet gerade nicht.</string>
+    <string name="state_unauthorized_title">Nicht angemeldet</string>
+    <string name="state_unauthorized_body">Deine Anmeldung ist nicht mehr gültig.</string>
+    <string name="state_notfound_title">Nicht gefunden</string>
+    <string name="state_notfound_body">Dieser Inhalt ist nicht (mehr) verfügbar.</string>
+    <string name="state_server_title">Serverproblem</string>
+    <string name="state_server_body">Crunchyroll hat einen Fehler gemeldet. Versuch es gleich nochmal.</string>
+    <string name="state_forbidden_body">Zugriff verweigert. Möglicherweise ist der Inhalt in deiner Region nicht verfügbar.</string>
+    <string name="state_ratelimit_body">Zu viele Anfragen. Warte einen Moment.</string>
+    <string name="state_unknown_title">Etwas ist schiefgelaufen</string>
+    <string name="state_unknown_body">Die Antwort konnte nicht verarbeitet werden.</string>
+    <string name="state_empty_title">Nichts zu sehen</string>
+    <string name="state_pin_title">PIN-geschütztes Profil</string>
+    <string name="state_pin_body">Dieses Profil ist mit einer PIN geschützt. Bitte gib die PIN ein.</string>
+    <string name="profile_pin_hint">PIN-geschütztes Profil</string>
+    <string name="pin_title">Profil-PIN</string>
+    <string name="pin_title_named">PIN für %1$s</string>
+    <string name="pin_body">Dieses Profil ist mit einer PIN geschützt. Ohne PIN sind Verlauf und Fortschritt nicht verfügbar. Die PIN wird nicht gespeichert.</string>
+    <string name="pin_label">PIN</string>
+    <string name="pin_submit">Bestätigen</string>
+    <string name="pin_wrong">PIN ist falsch.</string>
+    <string name="pin_rate_limited">Zu viele Versuche. Bitte warte einen Moment.</string>
+    <string name="profiles_pin_protected">PIN-geschützt</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Profil &amp; Einstellungen</string>
+    <string name="settings_profile">Profil</string>
+    <string name="settings_switch_profile">Profil wechseln</string>
+    <string name="settings_appearance">Darstellung</string>
+    <string name="settings_theme">Design</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Hell</string>
+    <string name="settings_theme_dark">Dunkel</string>
+    <string name="settings_true_black">Echtes Schwarz</string>
+    <string name="settings_true_black_desc">Reines Schwarz im dunklen Design (AMOLED)</string>
+    <string name="settings_dynamic_color">Farben vom Hintergrundbild</string>
+    <string name="settings_dynamic_color_desc">Material You (ab Android 12)</string>
+    <string name="settings_motion">Animationen</string>
+    <string name="settings_motion_full">Voll</string>
+    <string name="settings_motion_normal">Normal</string>
+    <string name="settings_motion_reduced">Reduziert</string>
+    <string name="settings_motion_system_forced">Animationen sind in den Systemeinstellungen deaktiviert – Hikari nutzt „Reduziert“.</string>
+    <string name="settings_account">Konto</string>
+    <string name="settings_logout">Abmelden</string>
+    <string name="settings_logout_confirm">Abmelden und alle gespeicherten Daten dieses Kontos auf dem Gerät löschen?</string>
+    <string name="settings_exit_demo">Demo beenden</string>
+    <string name="settings_about">Über Hikari</string>
+    <string name="settings_about_body">Hikari %1$s ist ein inoffizieller Crunchyroll-Client. Protokoll-Referenzen: crunchy-labs/crunchyroll-rs, crunchy-labs/artifacts. Keine Verbindung zu Crunchyroll.</string>
+    <string name="settings_debug">Entwickler</string>
+    <string name="cancel">Abbrechen</string>
+</resources>

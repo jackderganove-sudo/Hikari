@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hikari placeholder mark: four-point light star with soft rays and a small sparkle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:name="rays">
+        <path
+            android:pathData="M44,44L37.5,37.5M64,44L70.5,37.5M44,64L37.5,70.5M64,64L70.5,70.5"
+            android:strokeWidth="2.6"
+            android:strokeColor="@color/hikari_ray"
+            android:strokeAlpha="0.85"
+            android:strokeLineCap="round" />
+    </group>
+    <path
+        android:fillColor="@color/hikari_ray"
+        android:fillAlpha="0.35"
+        android:pathData="M54,22C56.6,45 63,51.4 86,54C63,56.6 56.6,63 54,86C51.4,63 45,56.6 22,54C45,51.4 51.4,45 54,22Z" />
+    <path
+        android:fillColor="@color/hikari_core"
+        android:pathData="M54,28C56,46 62,52 80,54C62,56 56,62 54,80C52,62 46,56 28,54C46,52 52,46 54,28Z" />
+    <path
+        android:fillColor="@color/hikari_ray"
+        android:pathData="M74,27C74.6,32.6 75.6,33.6 81,34C75.6,34.6 74.6,35.6 74,41C73.4,35.6 72.4,34.6 67,34C72.4,33.6 73.4,32.6 74,27Z" />
+</vector>

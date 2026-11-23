@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="hikari_bg">#FFFBF8FF</color>
+    <color name="hikari_ray">#FFFFD27A</color>
+    <color name="hikari_core">#FFFFFFFF</color>
+</resources>
