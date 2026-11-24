@@ -51,6 +51,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dev.emil.hikari.BuildConfig
 import dev.emil.hikari.R
+import dev.emil.hikari.core.data.playback.PlayerPreferences
+import dev.emil.hikari.core.data.playback.PlayerSettings
+import dev.emil.hikari.core.data.playback.SkipMode
+import dev.emil.hikari.core.data.session.owner
 import dev.emil.hikari.core.data.prefs.AppSettings
 import dev.emil.hikari.core.data.prefs.HikariPreferences
 import dev.emil.hikari.core.data.prefs.MotionLevel
@@ -75,10 +79,31 @@ import org.koin.compose.viewmodel.koinViewModel
 class SettingsViewModel(
     private val prefs: HikariPreferences,
     private val session: SessionManager,
+    private val playerPrefs: PlayerPreferences,
 ) : ViewModel() {
+    /** Per-profile playback settings of the active owner (demo included). */
+    val playerSettings = kotlinx.coroutines.flow.MutableStateFlow(PlayerSettings())
+
+    private fun loadPlayerSettings() = viewModelScope.launch {
+        session.state.value.owner?.let { playerSettings.value = playerPrefs.load(it) }
+    }
+
+    fun updatePlayer(transform: (PlayerSettings) -> PlayerSettings) {
+        val owner = session.state.value.owner ?: return
+        val updated = transform(playerSettings.value)
+        playerSettings.value = updated
+        viewModelScope.launch { playerPrefs.save(owner, updated) }
+    }
+
+    fun setDoubleTap(seconds: Int) = viewModelScope.launch { prefs.setDoubleTapSeconds(seconds) }
+
     val settings: StateFlow<AppSettings> = prefs.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
     val sessionState: StateFlow<SessionState> = session.state
     val errors = MutableSharedFlow<ErrorInfo>(extraBufferCapacity = 1)
+
+    init {
+        loadPlayerSettings()
+    }
 
     init {
         viewModelScope.launch { if (session.state.value is SessionState.SignedIn) runCatching { session.refreshProfiles() } }
@@ -224,6 +249,39 @@ fun SettingsScreen(isDemo: Boolean, onOpenApiShapes: () -> Unit, vm: SettingsVie
             }
         }
 
+        // ---- playback (per profile) ----
+        item { SectionTitle(R.string.settings_playback) }
+        item {
+            val ps by vm.playerSettings.collectAsStateWithLifecycle()
+            val skipOptions = listOf(
+                SkipMode.Off to stringResource(R.string.settings_skip_off),
+                SkipMode.Button to stringResource(R.string.settings_skip_button),
+                SkipMode.Auto to stringResource(R.string.settings_skip_auto),
+            )
+            Column {
+                LabeledChoices(stringResource(R.string.settings_skip_recap), skipOptions, ps.skipRecap) { m -> vm.updatePlayer { it.copy(skipRecap = m) } }
+                LabeledChoices(stringResource(R.string.settings_skip_intro), skipOptions, ps.skipIntro) { m -> vm.updatePlayer { it.copy(skipIntro = m) } }
+                LabeledChoices(stringResource(R.string.settings_skip_credits), skipOptions, ps.skipCredits) { m -> vm.updatePlayer { it.copy(skipCredits = m) } }
+                SwitchRow(stringResource(R.string.settings_autoplay), stringResource(R.string.settings_autoplay_desc), ps.autoplayNext) { v -> vm.updatePlayer { it.copy(autoplayNext = v) } }
+                val auto = stringResource(R.string.player_quality_auto)
+                LabeledChoices(
+                    stringResource(R.string.settings_quality_wifi),
+                    listOf(0 to auto, 1080 to "1080p", 720 to "720p", 480 to "480p"),
+                    ps.qualityWifi,
+                ) { q -> vm.updatePlayer { it.copy(qualityWifi = q) } }
+                LabeledChoices(
+                    stringResource(R.string.settings_quality_mobile),
+                    listOf(0 to auto, 720 to "720p", 480 to "480p", 360 to "360p"),
+                    ps.qualityMobile,
+                ) { q -> vm.updatePlayer { it.copy(qualityMobile = q) } }
+                LabeledChoices(
+                    stringResource(R.string.settings_double_tap),
+                    listOf(5 to "5 s", 10 to "10 s", 15 to "15 s", 30 to "30 s"),
+                    settings.doubleTapSeconds,
+                ) { sec -> vm.setDoubleTap(sec) }
+            }
+        }
+
         // ---- account ----
         item { SectionTitle(R.string.settings_account) }
         item {
@@ -244,7 +302,7 @@ fun SettingsScreen(isDemo: Boolean, onOpenApiShapes: () -> Unit, vm: SettingsVie
         item { SectionTitle(R.string.settings_about) }
         item {
             Text(
-                stringResource(R.string.settings_about_body, BuildConfig.VERSION_NAME),
+                stringResource(R.string.settings_about_body, BuildConfig.VERSION_NAME) + "\n\n" + stringResource(R.string.settings_attribution),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp),

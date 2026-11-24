@@ -26,6 +26,12 @@ sealed class ApiException(message: String, cause: Throwable? = null) : Exception
     /** The entered profile PIN was rejected. */
     class WrongProfilePin(val code: String?) : ApiException("wrong profile pin: ${code ?: "-"}")
 
+    /** Stream limit of the subscription reached (other devices are watching). */
+    class TooManyStreams : ApiException("too many active streams")
+
+    /** 40016 "Outdated Token": session and playback identity don't match – sign in again. */
+    class OutdatedToken : ApiException("outdated token")
+
     /** The request belonged to an account/profile that is no longer active. */
     class StaleSession : ApiException("stale session")
 

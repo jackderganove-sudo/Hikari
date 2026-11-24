@@ -119,17 +119,17 @@ private fun DetailContent(route: DetailRoute, vm: DetailViewModel, onBack: () ->
     val watchlistBusy by vm.watchlistBusy.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val watchlistFailed = stringResource(R.string.detail_watchlist_failed)
-    val playerSoon = stringResource(R.string.detail_player_soon)
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     LaunchedEffect(Unit) {
         vm.eventFlow.collect { e ->
-            snackbar.currentSnackbarData?.dismiss()
-            snackbar.showSnackbar(
-                when (e) {
-                    DetailEvent.WatchlistFailed -> watchlistFailed
-                    DetailEvent.PlayerComingSoon -> playerSoon
-                },
-            )
+            when (e) {
+                DetailEvent.WatchlistFailed -> {
+                    snackbar.currentSnackbarData?.dismiss()
+                    snackbar.showSnackbar(watchlistFailed)
+                }
+                is DetailEvent.Play -> dev.emil.hikari.ui.player.PlayerActivity.start(context, e.episode, e.playhead, e.coverSeed)
+            }
         }
     }
 
@@ -368,7 +368,7 @@ private fun SeasonSelector(seasons: List<Season>, selected: String?, onSelect: (
 private fun androidx.compose.foundation.lazy.LazyListScope.episodeItems(
     state: UiState<EpisodeList>,
     onRetry: () -> Unit,
-    onClick: () -> Unit,
+    onClick: (Episode) -> Unit,
 ) {
     when (state) {
         UiState.Loading -> items(4, key = { "ep-skeleton-$it" }) { EpisodeSkeleton() }
@@ -381,7 +381,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.episodeItems(
                     episode,
                     progress = state.value.progressOf(episode),
                     watched = state.value.playheads[episode.id]?.fullyWatched == true,
-                    onClick = onClick,
+                    onClick = { onClick(episode) },
                     modifier = Modifier.animateItem().staggeredEntrance(i),
                 )
             }

@@ -56,7 +56,6 @@
     <string name="detail_episode_n">Folge %1$s</string>
     <string name="detail_minutes">%1$d Min.</string>
     <string name="detail_no_episodes">Für diese Staffel sind keine Folgen verfügbar.</string>
-    <string name="detail_player_soon">Der Player kommt in Phase 2.</string>
     <string name="detail_watched">Gesehen</string>
     <string name="detail_premium">Premium</string>
     <string name="detail_episodes_count">%1$d Folgen</string>
@@ -119,4 +118,53 @@
     <string name="settings_about_body">Hikari %1$s ist ein inoffizieller Crunchyroll-Client. Protokoll-Referenzen: crunchy-labs/crunchyroll-rs, crunchy-labs/artifacts. Keine Verbindung zu Crunchyroll.</string>
     <string name="settings_debug">Entwickler</string>
     <string name="cancel">Abbrechen</string>
+
+    <!-- Player -->
+    <string name="player_play">Abspielen</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_back10">10 Sekunden zurück</string>
+    <string name="player_fwd10">10 Sekunden vor</string>
+    <string name="player_lock">Bedienung sperren</string>
+    <string name="player_unlock">Entsperren</string>
+    <string name="player_pip">Bild-in-Bild</string>
+    <string name="player_settings">Wiedergabe-Einstellungen</string>
+    <string name="player_episodes">Folgen</string>
+    <string name="player_next">Nächste</string>
+    <string name="player_up_next">Als Nächstes</string>
+    <string name="player_next_in">Weiter in %1$d</string>
+    <string name="player_now_playing">Läuft gerade</string>
+    <string name="player_from_start">Von vorne</string>
+    <string name="player_skip_recap">Rückblick überspringen</string>
+    <string name="player_skip_intro">Intro überspringen</string>
+    <string name="player_skip_credits">Abspann überspringen</string>
+    <string name="player_sync_failed">Fortschritt nicht synchronisiert</string>
+    <string name="player_quality">Qualität</string>
+    <string name="player_quality_auto">Automatisch</string>
+    <string name="player_audio">Audio</string>
+    <string name="player_subtitles">Untertitel</string>
+    <string name="player_subtitles_off">Aus (Original)</string>
+    <string name="player_subtitles_soft">einfach</string>
+    <string name="player_speed">Geschwindigkeit</string>
+    <string name="player_speed_normal">Normal</string>
+    <string name="player_error_streams">Zu viele gleichzeitige Streams. Beende die Wiedergabe auf einem anderen Gerät und versuche es erneut.</string>
+    <string name="player_error_outdated">Die Sitzung passt nicht mehr zur App-Kennung. Bitte melde dich neu an.</string>
+    <string name="player_error_forbidden">Diese Folge ist für dein Konto oder in deiner Region nicht verfügbar.</string>
+    <string name="player_error_drm">Die geschützte Wiedergabe ist fehlgeschlagen (Lizenz).</string>
+    <string name="player_error_decoder">Dieses Video kann auf deinem Gerät nicht dekodiert werden.</string>
+    <string name="player_error_generic">Die Wiedergabe ist fehlgeschlagen.</string>
+
+    <!-- Playback settings -->
+    <string name="settings_playback">Wiedergabe</string>
+    <string name="settings_skip_recap">Rückblick</string>
+    <string name="settings_skip_intro">Intro</string>
+    <string name="settings_skip_credits">Abspann</string>
+    <string name="settings_skip_off">Aus</string>
+    <string name="settings_skip_button">Button</string>
+    <string name="settings_skip_auto">Automatisch</string>
+    <string name="settings_autoplay">Nächste Folge automatisch</string>
+    <string name="settings_autoplay_desc">Startet im Abspann nach einem kurzen Countdown</string>
+    <string name="settings_quality_wifi">Qualität im WLAN</string>
+    <string name="settings_quality_mobile">Qualität mit mobilen Daten</string>
+    <string name="settings_double_tap">Doppeltippen spult</string>
+    <string name="settings_attribution">Demo-Video: „Tears of Steel“ © Blender Foundation (mango.blender.org), CC BY 3.0.</string>
 </resources>

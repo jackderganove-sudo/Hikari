@@ -38,7 +38,7 @@ import kotlinx.coroutines.withContext
 
 sealed interface DetailEvent {
     data object WatchlistFailed : DetailEvent
-    data object PlayerComingSoon : DetailEvent
+    data class Play(val episode: dev.emil.hikari.core.model.Episode, val playhead: dev.emil.hikari.core.model.Playhead?, val coverSeed: Int?) : DetailEvent
 }
 
 class DetailViewModel(
@@ -130,8 +130,11 @@ class DetailViewModel(
         }
     }
 
-    fun onEpisodeClick() {
-        viewModelScope.launch { events.send(DetailEvent.PlayerComingSoon) }
+    fun onEpisodeClick(episode: dev.emil.hikari.core.model.Episode) {
+        val playhead = (episodes.value as? UiState.Content)?.value?.playheads?.get(episode.id)
+        val seriesTitle = (page.value as? UiState.Content)?.value?.detail?.summary?.title
+        val ep = if (episode.seriesTitle.isBlank() && seriesTitle != null) episode.copy(seriesTitle = seriesTitle) else episode
+        viewModelScope.launch { events.send(DetailEvent.Play(ep, playhead, _coverSeed.value)) }
     }
 
     /** Called with the decoded cover; extracts a seed colour once and caches it per owner. */

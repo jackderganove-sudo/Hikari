@@ -249,6 +249,31 @@ object BuildDebugTools : DebugTools {
                     Column(Modifier.padding(vertical = 8.dp)) { results.forEach { (label, r) -> Mono("$r  $label") } }
                 }
             }
+            val context = LocalContext.current
+            val prefs = koinInject<dev.emil.hikari.core.data.prefs.HikariPreferences>()
+            val appSettings by prefs.settings.collectAsStateWithLifecycle(initialValue = null)
+            OutlinedButton(
+                onClick = {
+                    val episode = dev.emil.hikari.core.data.demo.DemoContent.episodes("DEMO-S00-T1").first()
+                    dev.emil.hikari.ui.player.PlayerActivity.start(context, episode, null, null)
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Demo-Folge abspielen (Tears of Steel)") }
+            OutlinedButton(
+                onClick = { dev.emil.hikari.ui.player.PlayerActivity.startWidevineTest(context) },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Widevine-Test abspielen (ohne Account)") }
+            ListItem(
+                headlineContent = { Text("Widevine L3 erzwingen") },
+                supportingContent = { Text("Vergleich der angebotenen Auflösungen L1 vs. L3 (gilt ab nächstem Player-Start)") },
+                trailingContent = {
+                    Switch(
+                        checked = appSettings?.debugForceL3 == true,
+                        onCheckedChange = { v -> scope.launch { prefs.setDebugForceL3(v) } },
+                    )
+                },
+                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
+            )
             Button(onClick = onOpenApiShapes, modifier = Modifier.fillMaxWidth()) { Text("API-Struktur anzeigen") }
         }
     }
@@ -282,6 +307,26 @@ object BuildDebugTools : DebugTools {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+
+    @Composable
+    override fun PlayerOverlay(stats: dev.emil.hikari.ui.player.PlayerStats, modifier: Modifier) {
+        Surface(
+            color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f),
+            contentColor = androidx.compose.ui.graphics.Color.White,
+            shape = RoundedCornerShape(12.dp),
+            modifier = modifier,
+        ) {
+            Column(Modifier.padding(10.dp)) {
+                Mono("Auflösung  ${stats.resolution}  ${stats.bitrateKbps} kbit/s")
+                Mono("Video      ${stats.videoCodec}")
+                Mono("Audio      ${stats.audioCodec}")
+                Mono("Puffer     ${stats.bufferMs / 1000.0} s")
+                Mono("Widevine   System ${stats.widevineSystem} · aktiv ${stats.widevineActive}")
+                Mono("Angeboten  ${stats.offeredHeights.joinToString { "${it}p" }.ifEmpty { "–" }}")
+                Mono("Ausgabe    ${stats.output} · DRM ${stats.drm}")
+            }
         }
     }
 

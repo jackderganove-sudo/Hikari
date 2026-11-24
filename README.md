@@ -45,6 +45,17 @@ sie wieder verlangt) und beim Profilwechsel ab:
 Die PIN wird nie gespeichert; pro Eingabe gibt es genau einen Versuch. Bis die PIN bestätigt ist, kommt
 „Weiterschauen“ aus den Watchlist-Playheads. (Verhalten nachvollzogen aus smirgol/plugin.video.crunchyroll, kein Code übernommen.)
 
+## Player (Phase 2)
+
+- `/playback/v3/{id}/tv/android_tv/play` mit derselben `ClientProfile`-Identität wie der Login, DASH + Widevine über Media3.
+- Lizenz: Bearer + `X-Cr-Content-Id` + `X-Cr-Video-Token`, Antwort binär oder JSON/base64. Nur der Android-CDM entschlüsselt.
+- Stream-Lease: Keepalive per PATCH, Freigabe per DELETE im App-Scope (`NonCancellable`), verwaistes Token wird beim nächsten Start freigegeben.
+- Fortschritt lokal alle 12 s, Account-Sync höchstens alle 45 s sowie bei Pause/Spulen/Beenden.
+- Media3-Logging ist app-weit aus (keine Manifest-/Lizenz-URLs im Logcat).
+- **TODO Phase 3:** libass-Renderer (z. B. ass-media) für Soft-Subs mit vollem ASS-Styling; bis dahin Media3-Fallback, Hardsub bevorzugt.
+- **TODO Phase 3:** `TextureVideoOutput` + Widevine L3 für Upscaling (Schnittstelle `VideoOutput` ist vorbereitet).
+- Demo-Video: „Tears of Steel“ © Blender Foundation, CC BY 3.0.
+
 ## Debug-Werkzeuge (nur Debug-Build)
 
 - Profil → Entwickler → **API-Struktur**: Schlüssel/Typen der letzten Antworten, bei Fehlern der Fehlercode.

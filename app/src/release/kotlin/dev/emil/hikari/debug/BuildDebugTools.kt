@@ -14,4 +14,7 @@ object BuildDebugTools : DebugTools {
 
     @Composable
     override fun ApiShapesScreen(onBack: () -> Unit) = Unit
+
+    @Composable
+    override fun PlayerOverlay(stats: dev.emil.hikari.ui.player.PlayerStats, modifier: androidx.compose.ui.Modifier) = Unit
 }

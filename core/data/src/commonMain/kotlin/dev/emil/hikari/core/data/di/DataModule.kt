@@ -21,6 +21,19 @@ import dev.emil.hikari.core.data.session.SessionManager
 import io.ktor.client.engine.HttpClientEngine
 import androidx.room.RoomDatabase
 import org.koin.dsl.module
+import dev.emil.hikari.core.api.playback.PlaybackApi
+import dev.emil.hikari.core.data.playback.ApplicationScope
+import dev.emil.hikari.core.data.playback.LeaseStore
+import dev.emil.hikari.core.data.playback.PlaybackApiLeaseBackend
+import dev.emil.hikari.core.data.playback.PlaybackService
+import dev.emil.hikari.core.data.playback.PlayerPreferences
+import dev.emil.hikari.core.data.playback.ProgressRepository
+import dev.emil.hikari.core.data.playback.RoutingLeaseBackend
+import dev.emil.hikari.core.data.playback.StreamSessionController
+import dev.emil.hikari.core.data.session.SessionState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /**
  * Shared bindings. The platform module must provide:
@@ -32,7 +45,7 @@ val dataModule = module {
     single { createHikariHttpClient(get<HttpClientEngine>()) }
     single { buildHikariDatabase(get<RoomDatabase.Builder<HikariDatabase>>()) }
     single { get<HikariDatabase>().cacheDao() }
-    single { CatalogCache(get()) }
+    single { CatalogCache(get(), get<HikariDatabase>().playheadDao()) }
     single { HikariPreferences(get()) }
 
     single { AuthApi(get()) }
@@ -56,4 +69,20 @@ val dataModule = module {
     single { RemoteCatalogRepository(get(), get(), get(), get()) }
     single { DemoCatalogRepository(get(), get()) }
     single<CatalogRepository> { ActiveCatalogRepository(get(), get(), get()) }
+
+    // ---- playback ----
+    single { ApplicationScope(CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
+    single {
+        val session = get<SessionManager>()
+        val locale = get<LocaleProvider>()
+        PlaybackApi(get(), session.tokens, {
+            val profile = (session.state.value as? SessionState.SignedIn)?.profile
+            ApiConfig(locale = locale.locale(), preferredAudioLocale = profile?.preferredAudioLocale)
+        }, get())
+    }
+    single { LeaseStore(get()) }
+    single { StreamSessionController(RoutingLeaseBackend(PlaybackApiLeaseBackend(get())), get(), get()) }
+    single { ProgressRepository(get<HikariDatabase>().playheadDao()) }
+    single { PlayerPreferences(get()) }
+    single { PlaybackService(get(), get(), get(), get(), get(), get()) }
 }

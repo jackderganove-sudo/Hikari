@@ -18,4 +18,8 @@ interface DebugTools {
 
     @Composable
     fun ApiShapesScreen(onBack: () -> Unit)
+
+    /** Player debug numbers (resolution, bitrate, codec, Widevine level, buffer). */
+    @Composable
+    fun PlayerOverlay(stats: dev.emil.hikari.ui.player.PlayerStats, modifier: androidx.compose.ui.Modifier)
 }

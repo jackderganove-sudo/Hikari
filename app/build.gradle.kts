@@ -87,8 +87,14 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.material.kolor)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.dash)
+    implementation(libs.media3.ui.compose)
+    implementation(libs.media3.session)
+    implementation(libs.media3.okhttp)
 
     testImplementation(kotlin("test"))
+    testImplementation(kotlin("test-junit"))
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
 }

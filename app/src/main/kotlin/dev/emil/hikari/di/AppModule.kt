@@ -25,6 +25,9 @@ import io.ktor.client.engine.okhttp.OkHttp
 import java.util.Locale
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModelOf
+import org.koin.core.module.dsl.viewModel
+import org.koin.android.ext.koin.androidApplication
+import dev.emil.hikari.ui.player.PlayerViewModel
 import org.koin.dsl.module
 
 val appModule = module {
@@ -58,4 +61,5 @@ val appModule = module {
     viewModelOf(::DetailViewModel)
     viewModelOf(::SettingsViewModel)
     viewModelOf(::PinLockViewModel)
+    viewModel { params -> PlayerViewModel(androidApplication(), get(), get(), get(), params.get()) }
 }

@@ -15,8 +15,11 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 
 class HikariApp : Application(), SingletonImageLoader.Factory {
+    @androidx.annotation.OptIn(markerClass = [androidx.media3.common.util.UnstableApi::class])
     override fun onCreate() {
         super.onCreate()
+        // Media3 logs can contain manifest/license URLs – keep logcat clean in every build.
+        androidx.media3.common.util.Log.setLogLevel(androidx.media3.common.util.Log.LOG_LEVEL_OFF)
         startKoin {
             androidContext(this@HikariApp)
             modules(appModule, dataModule, BuildDebugTools.koinModule)

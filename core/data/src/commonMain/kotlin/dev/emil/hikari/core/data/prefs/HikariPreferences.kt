@@ -22,6 +22,10 @@ data class AppSettings(
     val trueBlack: Boolean = false,
     val dynamicColor: Boolean = true,
     val motion: MotionLevel = MotionLevel.Full,
+    /** Double-tap seek step in seconds (player). */
+    val doubleTapSeconds: Int = 10,
+    /** Debug only: force Widevine L3 to compare offered resolutions. */
+    val debugForceL3: Boolean = false,
 )
 
 fun createPreferencesDataStore(path: String): DataStore<Preferences> =
@@ -39,6 +43,8 @@ class HikariPreferences(private val store: DataStore<Preferences>) {
             trueBlack = p[TRUE_BLACK] ?: false,
             dynamicColor = p[DYNAMIC] ?: true,
             motion = p[MOTION]?.let { runCatching { MotionLevel.valueOf(it) }.getOrNull() } ?: MotionLevel.Full,
+            doubleTapSeconds = p[DOUBLE_TAP]?.toIntOrNull()?.coerceIn(5, 30) ?: 10,
+            debugForceL3 = p[FORCE_L3] ?: false,
         )
     }
 
@@ -50,6 +56,12 @@ class HikariPreferences(private val store: DataStore<Preferences>) {
     }
     suspend fun setDynamicColor(enabled: Boolean) {
         store.edit { it[DYNAMIC] = enabled }
+    }
+    suspend fun setDoubleTapSeconds(seconds: Int) {
+        store.edit { it[DOUBLE_TAP] = seconds.coerceIn(5, 30).toString() }
+    }
+    suspend fun setDebugForceL3(enabled: Boolean) {
+        store.edit { it[FORCE_L3] = enabled }
     }
     suspend fun setMotion(level: MotionLevel) {
         store.edit { it[MOTION] = level.name }
@@ -78,6 +90,12 @@ class HikariPreferences(private val store: DataStore<Preferences>) {
 
     private fun scoped(owner: Owner, name: String) = stringPreferencesKey("p:${owner.key}:$name")
 
+    suspend fun getScoped(owner: Owner, name: String): String? = store.data.first()[scoped(owner, name)]
+
+    suspend fun setScoped(owner: Owner, name: String, value: String?) {
+        store.edit { p -> if (value == null) p.remove(scoped(owner, name)) else p[scoped(owner, name)] = value }
+    }
+
     suspend fun lastSeason(owner: Owner, seriesId: String): String? = store.data.first()[scoped(owner, "season:$seriesId")]
 
     suspend fun setLastSeason(owner: Owner, seriesId: String, seasonId: String) {
@@ -101,5 +119,7 @@ class HikariPreferences(private val store: DataStore<Preferences>) {
         val DYNAMIC = booleanPreferencesKey("dynamic_color")
         val MOTION = stringPreferencesKey("motion_level")
         val DEVICE_ID = stringPreferencesKey("device_id")
+        val DOUBLE_TAP = stringPreferencesKey("double_tap_seconds")
+        val FORCE_L3 = booleanPreferencesKey("debug_force_l3")
     }
 }
