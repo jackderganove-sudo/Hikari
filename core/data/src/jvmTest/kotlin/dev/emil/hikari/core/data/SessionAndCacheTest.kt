@@ -6,6 +6,7 @@ import dev.emil.hikari.core.api.CredentialSource
 import dev.emil.hikari.core.data.session.Owner
 import dev.emil.hikari.core.data.session.SessionState
 import dev.emil.hikari.core.data.session.SignOutReason
+import dev.emil.hikari.core.data.session.owner
 import dev.emil.hikari.core.model.FailureKind
 import dev.emil.hikari.core.model.HomeFeed
 import dev.emil.hikari.core.model.HomeSection
@@ -24,6 +25,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 
 class SessionAndCacheTest {
@@ -74,9 +76,10 @@ class SessionAndCacheTest {
         env.json("/accounts/v1/me/multiprofile", PROFILES_PIN)
         env.session.login("me@example.invalid", "pw".toCharArray())
 
-        val choosing = assertIs<SessionState.ChoosingProfile>(env.session.state.value)
-        assertEquals("p1", choosing.pinProfileId)
-        val profile = choosing.profiles.single()
+        val lock = assertIs<SessionState.PinRequired>(env.session.state.value)
+        assertEquals("p1", lock.profile.id)
+        assertFalse(lock.canCancel, "single profile right after login: only logout leads away")
+        val profile = lock.profile
 
         assertFailsWith<ApiException.ProfilePinRequired> { env.session.selectProfile(profile) }
 
@@ -84,7 +87,7 @@ class SessionAndCacheTest {
         val wrong = "0000".toCharArray()
         assertFailsWith<ApiException.WrongProfilePin> { env.session.selectProfile(profile, wrong) }
         assertTrue(wrong.all { it == '\u0000' }, "pin array wiped")
-        assertIs<SessionState.ChoosingProfile>(env.session.state.value)
+        assertIs<SessionState.PinRequired>(env.session.state.value)
 
         env.json("/auth/v1/p1/passtoken", """{"code":"pass-1"}""")
         env.json("/auth/v1/token", tokenJson(access = jwt(), refresh = "r2"))
@@ -94,6 +97,64 @@ class SessionAndCacheTest {
         assertFalse(stored.contains("4711"), "pin never stored")
         assertFalse(stored.contains("pass-1"), "pass token never stored")
         assertTrue(stored.contains("r2"))
+        assertTrue(stored.contains("\"pinProtected\":true"), "next cold start locks again")
+    }
+
+    @Test
+    fun coldStartWithPinProfileLocksBeforeAnyContentEvenOffline() = runTest {
+        // 1) sign in and unlock once
+        val env = TestEnv()
+        env.serveCredentials()
+        env.json("/auth/v1/token", tokenJson(access = jwt("Provide-Pin")))
+        env.json("/accounts/v1/me/multiprofile", PROFILES_PIN)
+        env.session.login("me@example.invalid", "pw".toCharArray())
+        env.json("/auth/v1/p1/passtoken", """{"code":"pass-1"}""")
+        env.json("/auth/v1/token", tokenJson(access = jwt(), refresh = "r2"))
+        env.session.selectProfile((env.session.state.value as SessionState.PinRequired).profile, "4711".toCharArray())
+        val stored = env.secrets.read("session")!!
+
+        // 2) app closed and reopened without network
+        val env2 = TestEnv()
+        env2.secrets.write("session", stored)
+        env2.serveCredentials()
+        env2.clientProfiles.candidates()
+        env2.offline = true
+        val seen = mutableListOf<SessionState>()
+        val job = launch { env2.session.state.collect { seen += it } }
+        testScheduler.runCurrent()
+        env2.session.restore()
+        testScheduler.runCurrent()
+        assertIs<SessionState.PinRequired>(env2.session.state.value)
+        assertTrue(seen.none { it is SessionState.SignedIn }, "no content state before the PIN: $seen")
+        assertNull(env2.session.state.value.owner, "no owner → no catalogue loads")
+
+        // 3) PIN while offline fails cleanly, online it unlocks
+        val lock = env2.session.state.value as SessionState.PinRequired
+        assertFailsWith<ApiException.Offline> { env2.session.selectProfile(lock.profile, "4711".toCharArray()) }
+        env2.offline = false
+        env2.json("/auth/v1/token", tokenJson(access = jwt(), refresh = "r3"))
+        env2.json("/auth/v1/p1/passtoken", """{"code":"pass-2"}""")
+        env2.session.selectProfile(lock.profile, "4711".toCharArray())
+        assertIs<SessionState.SignedIn>(env2.session.state.value)
+        job.cancel()
+    }
+
+    @Test
+    fun pinPadFromSettingsCanBeCancelled() = runTest {
+        val env = TestEnv()
+        env.serveCredentials()
+        env.json("/auth/v1/token", tokenJson())
+        env.json("/accounts/v1/me/multiprofile", PROFILES_TWO)
+        env.session.login("me@example.invalid", "pw".toCharArray())
+        env.session.selectProfile(Profile("p1", "Eins"))
+        val signedIn = assertIs<SessionState.SignedIn>(env.session.state.value)
+
+        env.session.requestPin(Profile("p2", "Zwei", isPinProtected = true))
+        val lock = assertIs<SessionState.PinRequired>(env.session.state.value)
+        assertTrue(lock.canCancel)
+        assertNull(env.session.state.value.owner)
+        env.session.cancelPin()
+        assertEquals(signedIn, env.session.state.value)
     }
 
     @Test
@@ -112,8 +173,8 @@ class SessionAndCacheTest {
         env2.json("/auth/v1/token", tokenJson(access = jwt("Provide-Pin")))
         env2.json("/accounts/v1/me/multiprofile", PROFILES_PIN)
         env2.session.restore()
-        val choosing = assertIs<SessionState.ChoosingProfile>(env2.session.state.value)
-        assertEquals("p1", choosing.pinProfileId)
+        val lock = assertIs<SessionState.PinRequired>(env2.session.state.value)
+        assertEquals("p1", lock.profile.id)
     }
 
     @Test

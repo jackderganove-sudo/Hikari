@@ -84,11 +84,11 @@
     <string name="state_pin_title">PIN-geschütztes Profil</string>
     <string name="state_pin_body">Dieses Profil ist mit einer PIN geschützt. Bitte gib die PIN ein.</string>
     <string name="profile_pin_hint">PIN-geschütztes Profil</string>
-    <string name="pin_title">Profil-PIN</string>
-    <string name="pin_title_named">PIN für %1$s</string>
-    <string name="pin_body">Dieses Profil ist mit einer PIN geschützt. Ohne PIN sind Verlauf und Fortschritt nicht verfügbar. Die PIN wird nicht gespeichert.</string>
-    <string name="pin_label">PIN</string>
+    <string name="pin_enter">Gib die PIN ein</string>
+    <string name="pin_for_profile">Profil „%1$s“</string>
     <string name="pin_submit">Bestätigen</string>
+    <string name="pin_key_delete">Löschen</string>
+    <string name="pin_offline">Keine Verbindung – die PIN kann gerade nicht geprüft werden.</string>
     <string name="pin_wrong">PIN ist falsch.</string>
     <string name="pin_rate_limited">Zu viele Versuche. Bitte warte einen Moment.</string>
     <string name="profiles_pin_protected">PIN-geschützt</string>

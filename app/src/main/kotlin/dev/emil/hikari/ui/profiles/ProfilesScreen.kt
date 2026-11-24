@@ -59,82 +59,42 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 
-data class ProfilesUiState(
-    val selecting: String? = null,
-    val error: ErrorInfo? = null,
-    /** Profile whose PIN is being asked for. */
-    val pinFor: Profile? = null,
-    @param:androidx.annotation.StringRes val pinError: Int? = null,
-    val pinErrorTick: Int = 0,
-)
+data class ProfilesUiState(val selecting: String? = null, val error: ErrorInfo? = null)
 
 class ProfilesViewModel(private val session: SessionManager) : ViewModel() {
     private val _state = MutableStateFlow(ProfilesUiState())
     val state = _state.asStateFlow()
 
+    /** PIN-protected profiles open the full-screen PIN pad; others are selected directly. */
     fun select(profile: Profile) {
         if (_state.value.selecting != null) return
         if (profile.isPinProtected) {
-            _state.value = ProfilesUiState(pinFor = profile)
+            viewModelScope.launch { session.requestPin(profile) }
             return
         }
-        run(profile, null)
-    }
-
-    fun askPin(profile: Profile) {
-        if (_state.value.pinFor == null && _state.value.selecting == null) _state.value = ProfilesUiState(pinFor = profile)
-    }
-
-    fun submitPin(pin: CharArray) {
-        val profile = _state.value.pinFor ?: return pin.fill('\u0000')
-        if (_state.value.selecting != null) return pin.fill('\u0000')
-        run(profile, pin)
-    }
-
-    fun dismissPin() {
-        if (_state.value.selecting == null) _state.value = ProfilesUiState()
-    }
-
-    fun logout() {
-        viewModelScope.launch { session.logout() }
-    }
-
-    private fun run(profile: Profile, pin: CharArray?) {
-        _state.value = _state.value.copy(selecting = profile.id, error = null)
+        _state.value = ProfilesUiState(selecting = profile.id)
         viewModelScope.launch {
             try {
-                session.selectProfile(profile, pin)
+                session.selectProfile(profile)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ApiException.ProfilePinRequired) {
-                _state.value = ProfilesUiState(pinFor = profile)
-            } catch (e: ApiException.WrongProfilePin) {
-                _state.value = _state.value.copy(selecting = null, pinError = R.string.pin_wrong, pinErrorTick = _state.value.pinErrorTick + 1)
-            } catch (e: ApiException.RateLimited) {
-                _state.value = _state.value.copy(selecting = null, pinError = R.string.pin_rate_limited, pinErrorTick = _state.value.pinErrorTick + 1)
+                _state.value = ProfilesUiState()
+                session.requestPin(profile)
             } catch (e: Exception) {
                 _state.value = ProfilesUiState(error = ErrorInfo.from(e))
             }
         }
     }
+
+    fun logout() {
+        viewModelScope.launch { session.logout() }
+    }
 }
 
 @Composable
-fun ProfilesScreen(profiles: List<Profile>, autoPinProfileId: String? = null, vm: ProfilesViewModel = koinViewModel()) {
+fun ProfilesScreen(profiles: List<Profile>, vm: ProfilesViewModel = koinViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
-    LaunchedEffect(autoPinProfileId) {
-        profiles.firstOrNull { it.id == autoPinProfileId }?.let { vm.askPin(it.copy(isPinProtected = true)) }
-    }
-    state.pinFor?.let { p ->
-        PinDialog(
-            profile = p,
-            busy = state.selecting == p.id,
-            errorText = state.pinError?.let { stringResource(it) },
-            errorTick = state.pinErrorTick,
-            onSubmit = vm::submitPin,
-            onDismiss = vm::dismissPin,
-        )
-    }
 
     Box(Modifier.fillMaxSize().statusBarsPadding()) {
         LazyVerticalGrid(

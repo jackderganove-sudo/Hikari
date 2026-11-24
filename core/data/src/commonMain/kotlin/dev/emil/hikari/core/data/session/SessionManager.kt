@@ -37,12 +37,21 @@ enum class SignOutReason { SessionExpired, ClientChanged, UserLogout }
 sealed interface SessionState {
     data object Restoring : SessionState
     data class SignedOut(val reason: SignOutReason? = null) : SessionState
-    /** Profile selection; [pinProfileId] asks for that profile's PIN right away (login/restore). */
-    data class ChoosingProfile(
+    data class ChoosingProfile(val accountId: String, val profiles: List<Profile>) : SessionState
+
+    /**
+     * Full-screen PIN lock: nothing of the app is shown until the PIN of [profile] is confirmed.
+     * [returnTo] is where "Abbrechen" leads (profile list / previous profile); null at cold start
+     * and right after login, where the way out is another profile or logging out.
+     */
+    data class PinRequired(
         val accountId: String,
+        val profile: Profile,
         val profiles: List<Profile>,
-        val pinProfileId: String? = null,
-    ) : SessionState
+        val returnTo: SessionState? = null,
+    ) : SessionState {
+        val canCancel: Boolean get() = returnTo != null || profiles.size > 1
+    }
     data class SignedIn(val owner: Owner, val profile: Profile?, val profiles: List<Profile>) : SessionState
     data object Demo : SessionState
 }
@@ -62,6 +71,8 @@ internal data class StoredSession(
     val profileId: String?,
     val clientId: String,
     val profileName: String? = null,
+    /** Profile is PIN-protected → lock the app with the PIN pad on every cold start. */
+    val pinProtected: Boolean = false,
 )
 
 /**
@@ -88,7 +99,10 @@ class SessionManager(
 
     // ---- restore ----
 
-    /** Reads the stored session on app start. Offline restore keeps the user signed in with cached data. */
+    /**
+     * Reads the stored session on app start. PIN-protected profiles start in [SessionState.PinRequired]
+     * right away (no catalogue content before the PIN); others start signed in, also offline.
+     */
     suspend fun restore() = mutex.withLock {
         val stored = readStored()
         if (stored == null) {
@@ -96,8 +110,12 @@ class SessionManager(
             return@withLock
         }
         val owner = Owner(stored.accountId, stored.profileId ?: stored.accountId)
-        val profile = Profile(owner.profileId, stored.profileName ?: "", isSelected = true)
-        _state.value = SessionState.SignedIn(owner, profile, listOf(profile))
+        val profile = Profile(owner.profileId, stored.profileName ?: "", isSelected = true, isPinProtected = stored.pinProtected)
+        _state.value = if (stored.pinProtected) {
+            SessionState.PinRequired(stored.accountId, profile, listOf(profile))
+        } else {
+            SessionState.SignedIn(owner, profile, listOf(profile))
+        }
         runCatching { ensureRemoteSessionLocked(stored) }
     }
 
@@ -111,26 +129,32 @@ class SessionManager(
         }
     }
 
-    private suspend fun ensureRemoteSessionLocked(stored: StoredSession) {
+    /** Exchanges the stored refresh token for a session without touching the UI state. */
+    private suspend fun restoreTokensLocked(stored: StoredSession): AuthSession {
         val client = clientProfiles.forClientId(stored.clientId)
         if (client == null) {
             signOutLocked(SignOutReason.ClientChanged, clearData = false)
             throw ApiException.SessionExpired(ApiException.SessionExpired.Reason.ClientChanged)
         }
-        val session = tokens.restore(client, RefreshToken(stored.refreshToken))
-        if (session.needsProfilePin) {
-            // token lost its PIN validation (e.g. after restart): ask for the PIN again
-            _state.value = pinChoice(session.accountId, session.profileId, runCatching { api.profiles() }.getOrDefault(emptyList()))
-        } else {
-            refreshProfilesQuietly()
-        }
+        return tokens.restore(client, RefreshToken(stored.refreshToken))
     }
 
-    /** Profile screen that immediately asks for the PIN of [profileId]. */
-    private fun pinChoice(accountId: String, profileId: String?, profiles: List<Profile>): SessionState.ChoosingProfile {
-        val list = profiles.ifEmpty { listOfNotNull(profileId?.let { Profile(it, "", isSelected = true, isPinProtected = true) }) }
-        val target = list.firstOrNull { it.id == profileId }
-        return SessionState.ChoosingProfile(accountId, list, pinProfileId = target?.id)
+    private suspend fun ensureRemoteSessionLocked(stored: StoredSession) {
+        val session = restoreTokensLocked(stored)
+        val profiles = runCatching { api.profiles() }.getOrNull()
+        val current = profiles?.firstOrNull { it.id == session.profileId }
+        val s = state.value
+        when {
+            s is SessionState.PinRequired ->
+                _state.value = s.copy(profile = current?.copy(isSelected = true) ?: s.profile, profiles = profiles ?: s.profiles)
+            session.needsProfilePin -> {
+                val locked = (current ?: Profile(session.profileId ?: stored.accountId, stored.profileName ?: "")).copy(isPinProtected = true)
+                _state.value = SessionState.PinRequired(session.accountId, locked, profiles ?: listOf(locked))
+            }
+            s is SessionState.SignedIn && profiles != null ->
+                _state.value = s.copy(profile = current ?: s.profile, profiles = profiles)
+        }
+        current?.let { updateStoredProfile(it.name, it.isPinProtected) }
     }
 
     // ---- sign-in ----
@@ -154,14 +178,15 @@ class SessionManager(
                 val profiles = runCatching { api.profiles() }.getOrDefault(emptyList())
                 val current = profiles.firstOrNull { it.id == grant.profileId }
                 val pinNeeded = session?.needsProfilePin == true || current?.isPinProtected == true
-                _state.value = if (profiles.size > 1) {
-                    SessionState.ChoosingProfile(grant.accountId, profiles)
-                } else if (pinNeeded) {
-                    pinChoice(grant.accountId, grant.profileId, profiles)
-                } else {
-                    SessionState.SignedIn(Owner(grant.accountId, grant.profileId ?: grant.accountId), current, profiles)
+                _state.value = when {
+                    profiles.size > 1 -> SessionState.ChoosingProfile(grant.accountId, profiles)
+                    pinNeeded -> {
+                        val locked = (current ?: Profile(grant.profileId ?: grant.accountId, "")).copy(isPinProtected = true, isSelected = true)
+                        SessionState.PinRequired(grant.accountId, locked, profiles.ifEmpty { listOf(locked) })
+                    }
+                    else -> SessionState.SignedIn(Owner(grant.accountId, grant.profileId ?: grant.accountId), current, profiles)
                 }
-                current?.let { updateStoredProfileName(it.name) }
+                current?.let { updateStoredProfile(it.name, it.isPinProtected) }
                 return@withLock
             } catch (e: ApiException.ClientRejected) {
                 lastError = e
@@ -185,7 +210,30 @@ class SessionManager(
         }
     }
 
+    /** Shows the PIN pad for [profile]; "Abbrechen" returns to the current state. */
+    suspend fun requestPin(profile: Profile) = mutex.withLock {
+        val s = state.value
+        val (accountId, profiles) = when (s) {
+            is SessionState.ChoosingProfile -> s.accountId to s.profiles
+            is SessionState.SignedIn -> s.owner.accountId to s.profiles
+            is SessionState.PinRequired -> s.accountId to s.profiles
+            else -> return@withLock
+        }
+        val returnTo = if (s is SessionState.PinRequired) s.returnTo else s
+        _state.value = SessionState.PinRequired(accountId, profile.copy(isPinProtected = true), profiles, returnTo)
+    }
+
+    /** Leaves the PIN pad: back to where it was opened from, else to the profile list. */
+    suspend fun cancelPin() = mutex.withLock {
+        val s = state.value as? SessionState.PinRequired ?: return@withLock
+        _state.value = s.returnTo ?: if (s.profiles.size > 1) SessionState.ChoosingProfile(s.accountId, s.profiles) else s
+    }
+
     private suspend fun selectProfileLocked(profile: Profile, pin: CharArray?) {
+        if (tokens.session.value == null) {
+            // PIN pad at cold start: the refresh may not have happened yet (or failed offline)
+            restoreTokensLocked(readStored() ?: throw ApiException.SessionExpired(ApiException.SessionExpired.Reason.Missing))
+        }
         val current = tokens.validSession()
         val sameProfile = current.profileId == profile.id
         val pinNeeded = profile.isPinProtected || (sameProfile && current.needsProfilePin)
@@ -196,10 +244,13 @@ class SessionManager(
             else -> tokens.switchProfile(profile.id)
         }
         if (session.needsProfilePin) throw ApiException.WrongProfilePin(null)
-        val profiles = (state.value as? SessionState.ChoosingProfile)?.profiles
-            ?: (state.value as? SessionState.SignedIn)?.profiles
-            ?: listOf(profile)
-        updateStoredProfileName(profile.name)
+        val profiles = when (val s = state.value) {
+            is SessionState.ChoosingProfile -> s.profiles
+            is SessionState.SignedIn -> s.profiles
+            is SessionState.PinRequired -> s.profiles
+            else -> listOf(profile)
+        }
+        updateStoredProfile(profile.name, profile.isPinProtected || (pin != null && pin.isNotEmpty()))
         _state.value = SessionState.SignedIn(
             Owner(session.accountId, session.profileId ?: profile.id),
             profile.copy(isSelected = true),
@@ -214,7 +265,7 @@ class SessionManager(
         if (s is SessionState.SignedIn) {
             val current = profiles.firstOrNull { it.id == s.owner.profileId } ?: s.profile
             _state.value = s.copy(profile = current, profiles = profiles)
-            current?.let { updateStoredProfileName(it.name) }
+            current?.let { updateStoredProfile(it.name, it.isPinProtected) }
         }
         return profiles
     }
@@ -228,7 +279,7 @@ class SessionManager(
         val s = state.value as? SessionState.SignedIn ?: return
         val current = profiles.firstOrNull { it.id == s.owner.profileId } ?: s.profile
         _state.value = s.copy(profile = current, profiles = profiles)
-        current?.let { updateStoredProfileName(it.name) }
+        current?.let { updateStoredProfile(it.name, it.isPinProtected) }
     }
 
     // ---- demo / logout ----
@@ -247,6 +298,7 @@ class SessionManager(
     private suspend fun signOutLocked(reason: SignOutReason, clearData: Boolean) {
         val accountId = (state.value as? SessionState.SignedIn)?.owner?.accountId
             ?: (state.value as? SessionState.ChoosingProfile)?.accountId
+            ?: (state.value as? SessionState.PinRequired)?.accountId
             ?: readStored()?.accountId
         tokens.clear()
         secrets.delete(SECRET_SESSION)
@@ -260,13 +312,14 @@ class SessionManager(
     // ---- SessionPersistence ----
 
     override suspend fun store(session: AuthSession) {
-        val previousName = readStored()?.takeIf { it.profileId == session.profileId }?.profileName
+        val previous = readStored()?.takeIf { it.profileId == session.profileId }
         val stored = StoredSession(
             refreshToken = session.refreshToken.reveal(),
             accountId = session.accountId,
             profileId = session.profileId,
             clientId = session.client.clientId,
-            profileName = previousName,
+            profileName = previous?.profileName,
+            pinProtected = previous?.pinProtected ?: false,
         )
         secrets.write(SECRET_SESSION, HikariJson.encodeToString(StoredSession.serializer(), stored).encodeToByteArray())
     }
@@ -279,11 +332,12 @@ class SessionManager(
         )
     }
 
-    private suspend fun updateStoredProfileName(name: String) {
+    private suspend fun updateStoredProfile(name: String, pinProtected: Boolean) {
         val stored = readStored() ?: return
         secrets.write(
             SECRET_SESSION,
-            HikariJson.encodeToString(StoredSession.serializer(), stored.copy(profileName = name)).encodeToByteArray(),
+            HikariJson.encodeToString(StoredSession.serializer(), stored.copy(profileName = name, pinProtected = pinProtected))
+                .encodeToByteArray(),
         )
     }
 

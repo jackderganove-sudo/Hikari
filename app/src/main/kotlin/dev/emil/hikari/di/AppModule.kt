@@ -16,6 +16,7 @@ import dev.emil.hikari.ui.detail.DetailViewModel
 import dev.emil.hikari.ui.home.HomeViewModel
 import dev.emil.hikari.ui.login.LoginViewModel
 import dev.emil.hikari.ui.nav.RootViewModel
+import dev.emil.hikari.ui.pin.PinLockViewModel
 import dev.emil.hikari.ui.profiles.ProfilesViewModel
 import dev.emil.hikari.ui.search.SearchViewModel
 import dev.emil.hikari.ui.settings.SettingsViewModel
@@ -56,4 +57,5 @@ val appModule = module {
     viewModelOf(::SearchViewModel)
     viewModelOf(::DetailViewModel)
     viewModelOf(::SettingsViewModel)
+    viewModelOf(::PinLockViewModel)
 }

@@ -67,6 +67,7 @@ import dev.emil.hikari.ui.components.hikariGlow
 import dev.emil.hikari.ui.detail.DetailScreen
 import dev.emil.hikari.ui.home.HomeScreen
 import dev.emil.hikari.ui.login.LoginScreen
+import dev.emil.hikari.ui.pin.PinLockScreen
 import dev.emil.hikari.ui.profiles.ProfilesScreen
 import dev.emil.hikari.ui.search.SearchScreen
 import dev.emil.hikari.ui.settings.SettingsScreen
@@ -94,6 +95,7 @@ fun HikariRoot(vm: RootViewModel = koinViewModel()) {
                         SessionState.Restoring -> "restoring"
                         is SessionState.SignedOut -> "login"
                         is SessionState.ChoosingProfile -> "profiles"
+                        is SessionState.PinRequired -> "pin:${s.profile.id}"
                         else -> "main:${s.owner?.key}"
                     }
                 },
@@ -106,7 +108,8 @@ fun HikariRoot(vm: RootViewModel = koinViewModel()) {
                 when (s) {
                     SessionState.Restoring -> Box(Modifier.fillMaxSize())
                     is SessionState.SignedOut -> LoginScreen(reason = s.reason)
-                    is SessionState.ChoosingProfile -> ProfilesScreen(s.profiles, s.pinProfileId)
+                    is SessionState.ChoosingProfile -> ProfilesScreen(s.profiles)
+                    is SessionState.PinRequired -> PinLockScreen(s)
                     is SessionState.SignedIn, SessionState.Demo -> MainScaffold(isDemo = s == SessionState.Demo)
                 }
             }

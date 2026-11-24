@@ -89,48 +89,19 @@ class SettingsViewModel(
     fun setDynamic(v: Boolean) = viewModelScope.launch { prefs.setDynamicColor(v) }
     fun setMotion(level: MotionLevel) = viewModelScope.launch { prefs.setMotion(level) }
 
-    val pinFor = kotlinx.coroutines.flow.MutableStateFlow<Profile?>(null)
-    val pinBusy = kotlinx.coroutines.flow.MutableStateFlow(false)
-    val pinError = kotlinx.coroutines.flow.MutableStateFlow<Int?>(null)
-    val pinErrorTick = kotlinx.coroutines.flow.MutableStateFlow(0)
-
-    fun switchProfile(profile: Profile) {
+    fun switchProfile(profile: Profile) = viewModelScope.launch {
         if (profile.isPinProtected) {
-            pinError.value = null
-            pinFor.value = profile
-        } else {
-            doSwitch(profile, null)
+            session.requestPin(profile) // full-screen PIN pad; "Abbrechen" returns here
+            return@launch
         }
-    }
-
-    fun submitPin(pin: CharArray) {
-        val p = pinFor.value ?: return pin.fill('\u0000')
-        if (pinBusy.value) return pin.fill('\u0000')
-        doSwitch(p, pin)
-    }
-
-    fun dismissPin() {
-        if (!pinBusy.value) pinFor.value = null
-    }
-
-    private fun doSwitch(profile: Profile, pin: CharArray?) = viewModelScope.launch {
-        pinBusy.value = pin != null
         try {
-            session.selectProfile(profile, pin)
-            pinFor.value = null
+            session.selectProfile(profile)
         } catch (e: CancellationException) {
             throw e
         } catch (e: dev.emil.hikari.core.api.ApiException.ProfilePinRequired) {
-            pinFor.value = profile
-        } catch (e: dev.emil.hikari.core.api.ApiException.WrongProfilePin) {
-            pinError.value = R.string.pin_wrong; pinErrorTick.value++
-        } catch (e: dev.emil.hikari.core.api.ApiException.RateLimited) {
-            pinError.value = R.string.pin_rate_limited; pinErrorTick.value++
+            session.requestPin(profile)
         } catch (e: Exception) {
-            pinFor.value = null
             errors.tryEmit(ErrorInfo.from(e))
-        } finally {
-            pinBusy.value = false
         }
     }
 
@@ -279,21 +250,6 @@ fun SettingsScreen(isDemo: Boolean, onOpenApiShapes: () -> Unit, vm: SettingsVie
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
         }
-    }
-
-    val pinFor by vm.pinFor.collectAsStateWithLifecycle()
-    val pinBusy by vm.pinBusy.collectAsStateWithLifecycle()
-    val pinError by vm.pinError.collectAsStateWithLifecycle()
-    val pinTick by vm.pinErrorTick.collectAsStateWithLifecycle()
-    pinFor?.let { p ->
-        dev.emil.hikari.ui.profiles.PinDialog(
-            profile = p,
-            busy = pinBusy,
-            errorText = pinError?.let { stringResource(it) },
-            errorTick = pinTick,
-            onSubmit = vm::submitPin,
-            onDismiss = vm::dismissPin,
-        )
     }
 
     if (confirmLogout) {
