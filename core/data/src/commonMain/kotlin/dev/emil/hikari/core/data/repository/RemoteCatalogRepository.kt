@@ -16,6 +16,12 @@ import dev.emil.hikari.core.model.HomeFeed
 import dev.emil.hikari.core.model.SeriesSummary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import dev.emil.hikari.core.data.library.ContinueWatchingLogic
+import dev.emil.hikari.core.data.library.LibraryLogic
+import dev.emil.hikari.core.data.playback.ProgressRepository
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
@@ -28,6 +34,9 @@ class RemoteCatalogRepository(
     private val session: SessionManager,
     private val cache: CatalogCache,
     private val prefs: HikariPreferences,
+    private val progress: ProgressRepository,
+    /** Credits start per episode (public skip events), for the "watched" rule of "Weiterschauen". */
+    private val creditsStartMs: suspend (episodeId: String) -> Long? = { null },
 ) : CatalogRepository {
 
     private fun currentOwner(): Owner =
@@ -87,7 +96,7 @@ class RemoteCatalogRepository(
         val cached = cache.get(owner, "home", HomeFeed.serializer())
 
         val popularR = async { attempt { api.browse(sortBy = "popularity", count = 26) } }
-        val historyR = async { attempt { api.watchHistory(pageSize = 40) } }
+        val historyR = async { attempt { continueWatching(owner) } }
         val watchlistR = async { attempt { api.watchlist(count = 40) } }
         val popular = popularR.await()
         val history = historyR.await()
@@ -119,13 +128,9 @@ class RemoteCatalogRepository(
                 if (ph.fullyWatched || ph.positionSeconds <= 0) return@mapNotNull null
                 ContinueItem(item.episode!!, watchlist.firstOrNull { it.id == item.seriesId }?.posterTall ?: Artwork.None, ph)
             }
+        val posters = watchlist.associateBy { it.id }
         val continueWatching = history.fold(
-            onSuccess = { items ->
-                items.filter { !it.playhead.fullyWatched && it.playhead.positionSeconds > 0 }
-                    .distinctBy { it.episode.seriesId }
-                    .take(15)
-                    .map { ContinueItem(it.episode, playhead = it.playhead) }
-            },
+            onSuccess = { items -> items.map { c -> if (c.seriesPoster.isEmpty) c.copy(seriesPoster = posters[c.episode.seriesId]?.posterTall ?: c.seriesPoster) else c } },
             onFailure = { e ->
                 val kind = e.kind()
                 when {
@@ -151,6 +156,26 @@ class RemoteCatalogRepository(
         )
 
         HomeFeed(hero = hero, continueWatching = continueWatching, watchlist = watchlist, popular = rest, failures = failures)
+    }
+
+    /**
+     * "Weiterschauen" from the same source and merge as "Gesehen" (watch history + local
+     * progress, deduplicated across dubs): the most recently watched series, each resolved via
+     * `up_next/{seriesId}` – see [ContinueWatchingLogic]. Only the newest history pages are read.
+     */
+    private suspend fun continueWatching(owner: Owner): List<ContinueItem> {
+        val cloud = api.watchHistoryAll(pageSize = 100, maxPages = 3) { items ->
+            items.map { it.episode.seriesId }.distinct().size >= ContinueWatchingLogic.MAX_SERIES
+        }
+        val history = LibraryLogic.mergeHistory(cloud, progress.localAll(owner, cloud.map { it.episode.id }))
+        val gate = Semaphore(5)
+        return ContinueWatchingLogic.build(
+            history,
+            upNext = { seriesId -> gate.withPermit { api.upNext(seriesId) } },
+            after = { episodeId -> gate.withPermit { api.upNext(episodeId) } },
+            creditsStartMs = { episodeId -> gate.withPermit { creditsStartMs(episodeId) } },
+            parallel = { jobs -> coroutineScope { jobs.map { job -> async { job() } }.awaitAll() } },
+        )
     }
 
     private fun Throwable.kind(): FailureKind = when (this) {

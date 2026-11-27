@@ -78,7 +78,16 @@ data class Episode(
     val seasonNumber: Int? = null,
     /** ISO date of the first broadcast (used for AniList matching). */
     val airDate: String = "",
-)
+    /** Same for every language version of this episode (original version's guid); "" if unknown. */
+    val canonicalId: String = "",
+    val audioLocale: String = "",
+) {
+    /** Deduplication key across dubs and rewatches. */
+    val dedupeKey: String
+        get() = canonicalId.ifBlank {
+            if (seasonNumber != null && sequenceNumber > 0) "$seriesId|S$seasonNumber|E$sequenceNumber" else id
+        }
+}
 
 /** Saved watch position of one episode. */
 @Serializable
@@ -100,6 +109,10 @@ data class ContinueItem(
     val episode: Episode,
     val seriesPoster: Artwork = Artwork.None,
     val playhead: Playhead,
+    /** The previous episode is finished: this one starts from the beginning ("Nächste Folge"). */
+    val isNextEpisode: Boolean = false,
+    /** When the series was last watched (sort key). */
+    val lastPlayedMs: Long = 0,
 ) {
     val progress: Float get() = playhead.progress(episode.durationMs)
     val remainingSeconds: Long

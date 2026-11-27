@@ -203,6 +203,8 @@ object BuildDebugTools : DebugTools {
         LaunchedEffect(Unit) { creds.loadStatus() }
 
         Column(Modifier.padding(horizontal = 16.dp)) {
+            AniListClientOverride()
+            Spacer(Modifier.height(12.dp))
             Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text("Client-Kennung (ClientProfile)", style = MaterialTheme.typography.titleSmall)
@@ -395,3 +397,31 @@ object BuildDebugTools : DebugTools {
         cm.setPrimaryClip(ClipData.newPlainText("API-Struktur", text))
     }
 }
+
+/** Debug only: override the built-in AniList client ID (BuildConfig from local.properties). */
+@Composable
+private fun AniListClientOverride() {
+    val service = koinInject<dev.emil.hikari.core.data.anilist.AniListService>()
+    val scope = rememberCoroutineScope()
+    var value by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { value = service.clientId() }
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text("AniList-Client-ID (Override)", style = MaterialTheme.typography.titleSmall)
+            Text("BuildConfig: ${if (dev.emil.hikari.BuildConfig.ANILIST_CLIENT_ID.isBlank()) "leer" else "gesetzt"}", style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = value,
+                onValueChange = { v ->
+                    value = v.filter { it.isDigit() }.take(12)
+                    scope.launch { service.setClientId(value) }
+                },
+                singleLine = true,
+                label = { Text("Leer = Vorgabe aus BuildConfig") },
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+

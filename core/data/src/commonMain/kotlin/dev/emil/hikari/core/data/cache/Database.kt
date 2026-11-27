@@ -74,6 +74,8 @@ data class AniListMappingEntity(
     val source: String,
     val mediaTitle: String?,
     val mediaEpisodes: Int?,
+    @androidx.room.ColumnInfo(defaultValue = "")
+    val seriesTitle: String = "",
 )
 
 /** Pending AniList write, one per medium (highest progress wins). */
@@ -92,6 +94,9 @@ data class AniListQueueEntity(
 interface AniListDao {
     @Query("SELECT * FROM anilist_mapping WHERE ownerKey = :owner AND seasonId = :seasonId")
     suspend fun mapping(owner: String, seasonId: String): AniListMappingEntity?
+
+    @Query("SELECT * FROM anilist_mapping WHERE ownerKey = :owner")
+    suspend fun mappings(owner: String): List<AniListMappingEntity>
 
     @Query("SELECT * FROM anilist_mapping WHERE ownerKey = :owner AND seriesId = :seriesId")
     suspend fun mappingsForSeries(owner: String, seriesId: String): List<AniListMappingEntity>
@@ -145,9 +150,9 @@ interface CacheDao {
 
 @Database(
     entities = [CacheEntry::class, CoverColorEntry::class, LocalPlayhead::class, AniListMappingEntity::class, AniListQueueEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 @ConstructedBy(HikariDatabaseConstructor::class)
 abstract class HikariDatabase : RoomDatabase() {

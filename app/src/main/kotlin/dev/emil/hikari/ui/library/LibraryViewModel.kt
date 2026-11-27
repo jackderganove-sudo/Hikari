@@ -55,7 +55,7 @@ class LibraryViewModel(
             } ?: UiState.Loading
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
-    private val historySnapshots: StateFlow<Snapshot<List<LibraryHistoryEntry>>?> =
+    private val historySnapshots: StateFlow<Snapshot<dev.emil.hikari.core.data.library.LibraryHistory>?> =
         combine(owner, reloadHistory) { o, _ -> o }.flatMapLatest { o ->
             library.history().map { if (it.owner == o) it else null }.onStart { emit(null) }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -64,11 +64,13 @@ class LibraryViewModel(
     val pinRequired: StateFlow<Boolean> = historySnapshots.map { it?.error is ApiException.ProfilePinRequired }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
-    val history: StateFlow<UiState<List<LibraryHistoryEntry>>> = historySnapshots.map { it?.toUiState { list -> list.isEmpty() } ?: UiState.Loading }
+    val history: StateFlow<UiState<List<LibraryHistoryEntry>>> = historySnapshots.map { snap ->
+        snap?.let { s -> Snapshot(s.value?.entries, s.refreshing, s.error, s.owner).toUiState { it.isEmpty() } } ?: UiState.Loading
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
     val watched: StateFlow<UiState<List<WatchedSeries>>> = historySnapshots.map { snap ->
-        snap?.let { s -> Snapshot(s.value?.let(LibraryLogic::groupBySeries), s.refreshing, s.error, s.owner).toUiState { it.isEmpty() } } ?: UiState.Loading
+        snap?.let { s -> Snapshot(s.value?.let { h -> LibraryLogic.groupBySeries(h.entries, h.episodeCounts) }, s.refreshing, s.error, s.owner).toUiState { it.isEmpty() } } ?: UiState.Loading
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
     val removalErrors: SharedFlow<String> = library.removalErrors

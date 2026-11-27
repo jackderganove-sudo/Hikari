@@ -131,14 +131,14 @@ fun ContinueCard(item: ContinueItem, onClick: () -> Unit, modifier: Modifier = M
                     ),
                 )
                 Text(
-                    stringResource(R.string.remaining_minutes, minutesLeft),
+                    if (item.isNextEpisode) stringResource(R.string.home_next_episode) else stringResource(R.string.remaining_minutes, minutesLeft),
                     style = MaterialTheme.typography.labelMedium,
                     color = Color.White,
                     modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp),
                 )
             }
             LinearProgressIndicator(
-                progress = { item.progress },
+                progress = { if (item.isNextEpisode) 0f else item.progress },
                 strokeCap = StrokeCap.Round,
                 gapSize = 0.dp,
                 drawStopIndicator = {},

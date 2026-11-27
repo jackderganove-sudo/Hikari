@@ -55,7 +55,7 @@ class AniListServiceTest {
             }
             val h = headersOf("Content-Type", "application/json")
             when {
-                "Viewer" in body -> respond("""{"data":{"Viewer":{"id":7,"name":"Emil"}}}""", HttpStatusCode.OK, h)
+                "Viewer" in body -> respond("""{"data":{"Viewer":{"id":7,"name":"Emil","avatar":{"medium":"https://img.example.invalid/a.png"}}}}""", HttpStatusCode.OK, h)
                 "SaveMediaListEntry" in body -> {
                     saves += body
                     respond("""{"data":{"SaveMediaListEntry":{"status":"CURRENT","progress":1,"repeat":0,"score":0}}}""", HttpStatusCode.OK, h)
@@ -234,6 +234,32 @@ class AniListServiceTest {
         assertTrue(env.requests.none { it.method == HttpMethod.Delete }, "undo must win: ${env.requests.map { it.method.value + " " + it.url.encodedPath }}")
         assertFalse("S1" in lib.pendingRemovals.value)
         assertFalse("S1" in lib.removedConfirmed.value)
+    }
+
+    @Test
+    fun mappingSummaryCountsMappedPendingAndUnmapped() = runTest {
+        val (env, service) = setup()
+        val dao = env.db.aniListDao()
+        val key = "$ACCOUNT:p1"
+        dao.putMapping(dev.emil.hikari.core.data.cache.AniListMappingEntity(key, "SEA1", "SER1", 101, 0.95, "auto", "Star Path", 12, "Star Path"))
+        dao.putMapping(dev.emil.hikari.core.data.cache.AniListMappingEntity(key, "SEA2", "SER2", 102, 0.6, "pending", "Moon Road", 12, "Mondweg"))
+        dao.putMapping(dev.emil.hikari.core.data.cache.AniListMappingEntity(key, "SEA3", "SER3", null, 0.0, "none", null, null, "Unbekannt"))
+        dao.putMapping(dev.emil.hikari.core.data.cache.AniListMappingEntity("other:p9", "SEA4", "SER4", 104, 1.0, "manual", "X", 1, "X"))
+        val summary = service.mappingSummary()
+        assertEquals(1, summary.mapped)
+        assertEquals(listOf("Mondweg"), summary.pending.map { it.seriesTitle })
+        assertEquals(1, summary.unmapped)
+    }
+
+    @Test
+    fun avatarIsStoredWithTheConnection() = runTest {
+        val (_, service) = setup()
+        service.login()
+        val c = assertIs<AniListConnection.Connected>(service.connection.value)
+        assertEquals("Emil", c.userName)
+        assertEquals("https://img.example.invalid/a.png", c.avatarUrl)
+        service.refreshConnection() // survives a restart (read back from the encrypted store)
+        assertEquals("https://img.example.invalid/a.png", assertIs<AniListConnection.Connected>(service.connection.value).avatarUrl)
     }
 
     @Test

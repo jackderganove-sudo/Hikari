@@ -57,7 +57,7 @@ data class AniListMedia(
     val displayTitle: String get() = english ?: romaji ?: native ?: "#$id"
 }
 
-data class AniListViewer(val id: Int, val name: String)
+data class AniListViewer(val id: Int, val name: String, val avatarUrl: String? = null)
 
 /** AniList-specific failures (rate limit carries the server's wait time). */
 sealed class AniListException(message: String) : Exception(message) {
@@ -75,9 +75,10 @@ class AniListApi(
     private val endpoint: String = "https://graphql.anilist.co",
 ) {
     suspend fun viewer(token: AniListToken): AniListViewer {
-        val data = query(token, "query { Viewer { id name } }", buildJsonObject {})
+        val data = query(token, "query { Viewer { id name avatar { medium } } }", buildJsonObject {})
         val v = data["Viewer"]!!.jsonObject
-        return AniListViewer(v.int("id") ?: throw ApiException.Decoding(), v.str("name") ?: "")
+        val avatar = (v["avatar"] as? kotlinx.serialization.json.JsonObject)?.str("medium")?.takeIf { it.startsWith("https://") }
+        return AniListViewer(v.int("id") ?: throw ApiException.Decoding(), v.str("name") ?: "", avatar)
     }
 
     suspend fun searchAnime(token: AniListToken?, search: String, perPage: Int = 15): List<AniListMedia> {

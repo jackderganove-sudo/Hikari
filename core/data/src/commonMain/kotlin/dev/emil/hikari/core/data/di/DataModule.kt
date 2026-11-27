@@ -69,7 +69,7 @@ val dataModule = module {
     single { get<SessionManager>().api }
     single { get<SessionManager>().tokens }
 
-    single { RemoteCatalogRepository(get(), get(), get(), get()) }
+    single { RemoteCatalogRepository(get(), get(), get(), get(), get(), { id -> get<PlaybackApi>().skipEvents(id).creditsStartMs }) }
     single { DemoCatalogRepository(get(), get()) }
     single<CatalogRepository> { ActiveCatalogRepository(get(), get(), get()) }
 

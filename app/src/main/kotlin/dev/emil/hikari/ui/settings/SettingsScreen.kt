@@ -136,7 +136,7 @@ class SettingsViewModel(
 }
 
 @Composable
-fun SettingsScreen(isDemo: Boolean, onOpenApiShapes: () -> Unit, vm: SettingsViewModel = koinViewModel()) {
+fun SettingsScreen(isDemo: Boolean, onOpenApiShapes: () -> Unit, onOpenSeries: (dev.emil.hikari.ui.nav.DetailRoute) -> Unit = {}, vm: SettingsViewModel = koinViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val session by vm.sessionState.collectAsStateWithLifecycle()
     val motion = LocalHikariMotion.current
@@ -283,8 +283,8 @@ fun SettingsScreen(isDemo: Boolean, onOpenApiShapes: () -> Unit, vm: SettingsVie
         }
 
         // ---- AniList (per profile) ----
-        item { SectionTitle(R.string.anilist) }
-        item { dev.emil.hikari.ui.anilist.AniListSettingsSection(isDemo) }
+        item { SectionTitle(R.string.settings_tracker) }
+        item { dev.emil.hikari.ui.anilist.AniListSettingsSection(isDemo, onOpenSeries) }
 
         // ---- account ----
         item { SectionTitle(R.string.settings_account) }

@@ -1,5 +1,7 @@
 package dev.emil.hikari.core.data.anilist
 
+import dev.emil.hikari.core.data.library.LibraryHistoryEntry
+import dev.emil.hikari.core.data.library.LibraryLogic
 import dev.emil.hikari.core.api.ApiException
 import dev.emil.hikari.core.api.HikariJson
 import dev.emil.hikari.core.api.anilist.AniListApi
@@ -35,7 +37,7 @@ enum class AniListSyncMode { Auto, Ask, Off }
 
 sealed interface AniListConnection {
     data object Disconnected : AniListConnection
-    data class Connected(val userName: String, val expiresAtMs: Long?) : AniListConnection
+    data class Connected(val userName: String, val expiresAtMs: Long?, val avatarUrl: String? = null) : AniListConnection
     /** Token expired or rejected: writes pause, the queue is kept until the next login. */
     data object NeedsReconnect : AniListConnection
 }
@@ -50,6 +52,10 @@ sealed interface AniListAction {
     data class AskRewatch(val mediaId: Int, val title: String) : AniListAction
 }
 
+data class PendingMapping(val seriesId: String, val seasonId: String, val seriesTitle: String, val mediaTitle: String)
+
+data class MappingSummary(val mapped: Int, val pending: List<PendingMapping>, val unmapped: Int)
+
 data class SeasonMapping(
     val seasonId: String,
     val media: AniListMedia?,
@@ -62,7 +68,7 @@ data class SeasonMapping(
 }
 
 @Serializable
-internal data class StoredAniListToken(val token: AniListToken, val expiresAtMs: Long?, val userName: String)
+internal data class StoredAniListToken(val token: AniListToken, val expiresAtMs: Long?, val userName: String, val avatarUrl: String? = null)
 
 @Serializable
 internal data class StoredLoginState(val nonce: String, val ownerKey: String, val createdAtMs: Long)
@@ -118,7 +124,7 @@ class AniListService(
         _connection.value = when {
             stored == null -> if (secrets.read(reconnectKey(o)) != null) AniListConnection.NeedsReconnect else AniListConnection.Disconnected
             stored.expiresAtMs != null && stored.expiresAtMs <= clock.now().toEpochMilliseconds() -> AniListConnection.NeedsReconnect
-            else -> AniListConnection.Connected(stored.userName, stored.expiresAtMs)
+            else -> AniListConnection.Connected(stored.userName, stored.expiresAtMs, stored.avatarUrl)
         }
     }
 
@@ -154,9 +160,9 @@ class AniListService(
         return try {
             val viewer = throttled { api.viewer(t) }
             val expires = token.expiresInSeconds?.let { now() + it * 1000 }
-            secrets.write(tokenKey(o), HikariJson.encodeToString(StoredAniListToken.serializer(), StoredAniListToken(t, expires, viewer.name)).encodeToByteArray())
+            secrets.write(tokenKey(o), HikariJson.encodeToString(StoredAniListToken.serializer(), StoredAniListToken(t, expires, viewer.name, viewer.avatarUrl)).encodeToByteArray())
             secrets.delete(reconnectKey(o))
-            _connection.value = AniListConnection.Connected(viewer.name, expires)
+            _connection.value = AniListConnection.Connected(viewer.name, expires, viewer.avatarUrl)
             runCatching { flushQueue() } // queued writes continue after re-login
             LoginResult.Success(viewer.name)
         } catch (e: CancellationException) {
@@ -193,7 +199,7 @@ class AniListService(
             best.confidence >= AniListMatcher.CONFIRM -> "pending"
             else -> return null
         }
-        dao.putMapping(AniListMappingEntity(o.key, season.id, seriesId, best.media.id, best.confidence, source, best.media.displayTitle, best.media.episodes))
+        dao.putMapping(AniListMappingEntity(o.key, season.id, seriesId, best.media.id, best.confidence, source, best.media.displayTitle, best.media.episodes, seriesTitle))
         mediaCache[best.media.id] = best.media
         return SeasonMapping(season.id, best.media, best.confidence, source)
     }
@@ -210,7 +216,8 @@ class AniListService(
 
     suspend fun setMapping(seriesId: String, seasonId: String, media: AniListMedia?, source: String = "manual") {
         val o = owner ?: return
-        dao.putMapping(AniListMappingEntity(o.key, seasonId, seriesId, media?.id, if (media == null) 0.0 else 1.0, source, media?.displayTitle, media?.episodes))
+        val title = dao.mapping(o.key, seasonId)?.seriesTitle.orEmpty()
+        dao.putMapping(AniListMappingEntity(o.key, seasonId, seriesId, media?.id, if (media == null) 0.0 else 1.0, source, media?.displayTitle, media?.episodes, title))
         media?.let { mediaCache[it.id] = it }
     }
 
@@ -222,6 +229,62 @@ class AniListService(
         episodeCount = episodes.count { relativeEpisodeNumber(it, episodes) != null }.takeIf { it > 0 } ?: season.episodeCount,
         year = episodes.mapNotNull { it.airDate.take(4).toIntOrNull() }.minOrNull(),
     )
+
+    // ---- automatic mapping of the library ----
+
+    /** Whether AniList can be used at all (signed in with a real profile, not the demo). */
+    val available: Boolean get() = owner != null
+
+    /** Built-in client ID present (or a debug override)? */
+    suspend fun isConfigured(): Boolean = clientId().isNotBlank()
+
+    /** Counts of stored mappings for the overview "X zugeordnet, Y bitte prüfen". */
+    suspend fun mappingSummary(): MappingSummary {
+        val o = owner ?: return MappingSummary(0, emptyList(), 0)
+        val all = dao.mappings(o.key)
+        return MappingSummary(
+            mapped = all.count { it.mediaId != null && it.source != "pending" },
+            pending = all.filter { it.source == "pending" }.map { PendingMapping(it.seriesId, it.seasonId, it.seriesTitle, it.mediaTitle.orEmpty()) },
+            unmapped = all.count { it.mediaId == null },
+        )
+    }
+
+    /**
+     * Maps the seasons the profile watched recently (history) and its watchlist, once after
+     * connecting. Existing mappings are kept; low-confidence matches end up as "bitte prüfen".
+     */
+    suspend fun autoMapLibrary(maxSeries: Int = 30, onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): MappingSummary {
+        val o = owner ?: return MappingSummary(0, emptyList(), 0)
+        val api = session.api
+        val targets = linkedMapOf<String, Pair<String, String?>>() // seriesId → (title, seasonId)
+        runCatching {
+            val history = api.watchHistoryAll(pageSize = 100, maxPages = 2) { items -> items.map { it.episode.seriesId }.distinct().size >= maxSeries }
+            LibraryLogic.dedupe(history.map { LibraryHistoryEntry(it.episode, it.playhead.positionSeconds * 1000, it.episode.durationMs, it.playhead.fullyWatched, LibraryLogic.parseDate(it.datePlayed)) })
+                .filter { it.episode.seriesId.isNotBlank() }
+                .forEach { e -> targets.getOrPut(e.episode.seriesId) { e.episode.seriesTitle to e.episode.seasonId } }
+        }
+        runCatching {
+            api.watchlistAll().forEach { w -> targets.getOrPut(w.seriesId) { w.seriesTitle to w.episode?.seasonId } }
+        }
+        val list = targets.entries.take(maxSeries * 2)
+        list.forEachIndexed { i, (seriesId, info) ->
+            onProgress(i, list.size)
+            if (session.state.value.owner != o) return mappingSummary() // profile switched
+            runCatching {
+                val page = catalog.series(seriesId).first { !it.refreshing }.value ?: return@runCatching
+                val season = page.seasons.firstOrNull { it.id == info.second } ?: page.seasons.firstOrNull() ?: return@runCatching
+                if (dao.mapping(o.key, season.id) != null) return@runCatching
+                val episodes = catalog.episodes(seriesId, season.id).first { !it.refreshing }.value?.episodes.orEmpty()
+                val title = page.detail.summary.title.ifBlank { info.first }
+                if (mappingFor(seriesId, title, season, episodes) == null) {
+                    // remember "nothing found" so the overview can count it (never synced)
+                    dao.putMapping(AniListMappingEntity(o.key, season.id, seriesId, null, 0.0, "none", null, null, title))
+                }
+            }
+        }
+        onProgress(list.size, list.size)
+        return mappingSummary()
+    }
 
     // ---- playback events ----
 

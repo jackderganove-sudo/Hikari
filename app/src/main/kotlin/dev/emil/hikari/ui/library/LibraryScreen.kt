@@ -238,11 +238,17 @@ private fun SwipeToRemove(onRemove: () -> Unit, modifier: Modifier = Modifier, c
         modifier = modifier,
         onDismiss = { onRemove() },
         backgroundContent = {
-            val progress = state.progress.takeIf { state.dismissDirection != SwipeToDismissBoxValue.Settled } ?: 0f
+            // Only while the user actually drags: otherwise the red layer shows through the
+            // cards during their fade-in and through semi-transparent content.
+            val swiping = state.dismissDirection != SwipeToDismissBoxValue.Settled
+            val progress = if (swiping) state.progress else 0f
             val scale by animateFloatAsState(if (progress > 0.4f) 1.15f else 0.8f, LocalHikariMotion.current.spatial(), label = "trash")
+            val alpha by animateFloatAsState(if (swiping) (progress * 3f).coerceIn(0f, 1f) else 0f, LocalHikariMotion.current.effects(), label = "swipeBg")
+            if (alpha <= 0.01f) return@SwipeToDismissBox
             Box(
                 Modifier
                     .fillMaxSize()
+                    .graphicsLayer { this.alpha = alpha }
                     .padding(horizontal = 16.dp, vertical = 6.dp)
                     .clip(RoundedCornerShape(24.dp))
                     .background(MaterialTheme.colorScheme.errorContainer)
@@ -461,10 +467,7 @@ private fun WatchedRow(series: WatchedSeries, modifier: Modifier, onClick: () ->
                 Text(series.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    listOf(
-                        if (series.episodesWatched == 0) stringResource(R.string.library_started) else pluralStringResource(R.plurals.library_episodes_watched, series.episodesWatched, series.episodesWatched),
-                        relativeTime(series.lastPlayedMs),
-                    ).joinToString(" · "),
+                    watchedSummary(series),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Normal,
@@ -475,6 +478,19 @@ private fun WatchedRow(series: WatchedSeries, modifier: Modifier, onClick: () ->
 }
 
 // ---- helpers ----
+
+/** "4 von 12 Folgen gesehen · 1 angefangen · Gestern" */
+@Composable
+private fun watchedSummary(series: WatchedSeries): String {
+    val total = series.totalEpisodes?.takeIf { it >= series.episodesWatched }
+    val seen = when {
+        series.episodesWatched == 0 -> null
+        total != null -> pluralStringResource(R.plurals.library_episodes_of, total, series.episodesWatched, total)
+        else -> pluralStringResource(R.plurals.library_episodes_watched, series.episodesWatched, series.episodesWatched)
+    }
+    val started = series.episodesStarted.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.library_episodes_started, it, it) }
+    return listOfNotNull(seen, started, relativeTime(series.lastPlayedMs).takeIf { it.isNotEmpty() }).joinToString(" · ")
+}
 
 @Composable
 private fun episodeLabel(number: String, title: String): String =

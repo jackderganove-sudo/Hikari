@@ -249,7 +249,7 @@ private fun MainNavHost(nav: NavHostController, isDemo: Boolean, motion: HikariM
                 }
                 composable<SettingsRoute> {
                     CompositionLocalProvider(LocalNavAnimatedScope provides this) {
-                        SettingsScreen(isDemo = isDemo, onOpenApiShapes = { nav.navigate(ApiShapesRoute) })
+                        SettingsScreen(isDemo = isDemo, onOpenApiShapes = { nav.navigate(ApiShapesRoute) }, onOpenSeries = { nav.navigate(it) })
                     }
                 }
                 composable<DetailRoute>(

@@ -60,8 +60,20 @@ data class WatchedSeries(
     val title: String,
     val artwork: Artwork,
     val lastPlayedMs: Long,
+    /** Distinct episodes (all dubs and rewatches count once) at ≥ 90 % / marked watched. */
     val episodesWatched: Int,
     val latest: LibraryHistoryEntry,
+    /** Distinct episodes started but not finished. */
+    val episodesStarted: Int = 0,
+    /** Episodes of the series according to the catalogue (null if unknown). */
+    val totalEpisodes: Int? = null,
+)
+
+/** Cached history: deduplicated entries plus the series' episode counts. */
+@Serializable
+data class LibraryHistory(
+    val entries: List<LibraryHistoryEntry>,
+    val episodeCounts: Map<String, Int> = emptyMap(),
 )
 
 /** Pure helpers (unit-tested). */
@@ -73,6 +85,20 @@ object LibraryLogic {
      * than the cloud's `date_played`.
      */
     fun mergeHistory(cloud: List<HistoryItem>, local: Map<String, LocalPlayhead>): List<LibraryHistoryEntry> =
+        dedupe(mergePerVersion(cloud, local))
+
+    /**
+     * One entry per episode across all language versions (the history lists every dub of a
+     * watched episode) and rewatches: the most recently played version represents it, and it
+     * counts as watched if any version is.
+     */
+    fun dedupe(entries: List<LibraryHistoryEntry>): List<LibraryHistoryEntry> =
+        entries.groupBy { it.episode.dedupeKey }.values.map { versions ->
+            val latest = versions.maxBy { it.playedAtMs }
+            if (!latest.watched && versions.any { it.watched }) latest.copy(watched = true) else latest
+        }.sortedByDescending { it.playedAtMs }
+
+    private fun mergePerVersion(cloud: List<HistoryItem>, local: Map<String, LocalPlayhead>): List<LibraryHistoryEntry> =
         cloud.groupBy { it.episode.id }.values.map { items -> items.maxBy { parseDate(it.datePlayed) } }.map { item ->
             val playedAt = parseDate(item.datePlayed)
             val durationMs = item.episode.durationMs
@@ -85,8 +111,8 @@ object LibraryLogic {
             }
         }.sortedByDescending { it.playedAtMs }
 
-    fun groupBySeries(history: List<LibraryHistoryEntry>): List<WatchedSeries> =
-        history.groupBy { it.episode.seriesId }.filterKeys { it.isNotBlank() }.map { (seriesId, entries) ->
+    fun groupBySeries(history: List<LibraryHistoryEntry>, episodeCounts: Map<String, Int> = emptyMap()): List<WatchedSeries> =
+        dedupe(history).groupBy { it.episode.seriesId }.filterKeys { it.isNotBlank() }.map { (seriesId, entries) ->
             val latest = entries.maxBy { it.playedAtMs }
             WatchedSeries(
                 seriesId = seriesId,
@@ -95,6 +121,8 @@ object LibraryLogic {
                 lastPlayedMs = latest.playedAtMs,
                 episodesWatched = entries.count { it.watched },
                 latest = latest,
+                episodesStarted = entries.count { !it.watched && it.positionMs > 0 },
+                totalEpisodes = episodeCounts[seriesId]?.takeIf { it > 0 },
             )
         }.sortedByDescending { it.lastPlayedMs }
 }
@@ -130,15 +158,22 @@ class LibraryRepository(
         }
     }
 
-    fun history(): Flow<Snapshot<List<LibraryHistoryEntry>>> = flow {
+    fun history(): Flow<Snapshot<LibraryHistory>> = flow {
         val owner = session.state.value.owner ?: return@flow
         if (!owner.isDemo && session.tokens.session.value?.needsProfilePin == true) {
             emit(Snapshot(null, refreshing = false, error = ApiException.ProfilePinRequired(), owner = owner))
             return@flow
         }
-        cached("library:history", ListSerializer(LibraryHistoryEntry.serializer())) { o ->
+        cached("library:history-v2", LibraryHistory.serializer()) { o ->
             val cloud = if (o.isDemo) demoHistory() else api.watchHistoryAll()
-            LibraryLogic.mergeHistory(cloud, progress.localAll(o, cloud.map { it.episode.id }))
+            val entries = LibraryLogic.mergeHistory(cloud, progress.localAll(o, cloud.map { it.episode.id }))
+            val counts = if (o.isDemo) {
+                DemoContent.series.associate { it.id to (it.episodeCount ?: 0) }
+            } else {
+                runCatching { api.seriesBatch(entries.map { it.episode.seriesId }.filter { it.isNotBlank() }.distinct()) }
+                    .getOrDefault(emptyList()).mapNotNull { s -> s.episodeCount?.let { s.id to it } }.toMap()
+            }
+            LibraryHistory(entries, counts)
         }.collect { emit(it) }
     }
 

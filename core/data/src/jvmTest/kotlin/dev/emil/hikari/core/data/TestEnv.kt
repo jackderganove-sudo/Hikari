@@ -1,5 +1,6 @@
 package dev.emil.hikari.core.data
 
+import dev.emil.hikari.core.data.playback.ProgressRepository
 import dev.emil.hikari.core.api.ApiConfig
 import dev.emil.hikari.core.api.AuthApi
 import dev.emil.hikari.core.api.CredentialsFetcher
@@ -83,7 +84,7 @@ class TestEnv(val debug: Boolean = true) {
         s.tokens = TokenManager(auth, { s.device() }, s)
         s.api = CrunchyrollApi(http, s.tokens, { ApiConfig(locale = "de-DE") })
     }
-    val remote = RemoteCatalogRepository(session.api, session, cache, prefs)
+    val remote = RemoteCatalogRepository(session.api, session, cache, prefs, ProgressRepository(db.playheadDao()))
     val demo = DemoCatalogRepository(cache, prefs, latencyMs = 0)
 
     fun serveCredentials(clientId: String = "client-new", sha: String = SHA_NEW) {

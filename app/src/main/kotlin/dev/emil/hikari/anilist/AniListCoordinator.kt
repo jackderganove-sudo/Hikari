@@ -36,6 +36,13 @@ import org.koin.core.component.inject
  * app start, hands OAuth redirects to the service once a profile is active (the PIN pad may come
  * first after a cold start) and schedules a network-constrained worker while writes are pending.
  */
+/** Background mapping of the library right after connecting AniList. */
+sealed interface AutoMapState {
+    data object Idle : AutoMapState
+    data class Running(val done: Int, val total: Int) : AutoMapState
+    data class Finished(val summary: dev.emil.hikari.core.data.anilist.MappingSummary) : AutoMapState
+}
+
 class AniListCoordinator(
     private val context: Context,
     private val service: AniListService,
@@ -46,9 +53,32 @@ class AniListCoordinator(
     private val _loginResults = Channel<AniListService.LoginResult>(Channel.BUFFERED)
     val loginResults: Flow<AniListService.LoginResult> = _loginResults.receiveAsFlow()
 
+    private val _autoMap = MutableStateFlow<AutoMapState>(AutoMapState.Idle)
+    val autoMap: kotlinx.coroutines.flow.StateFlow<AutoMapState> = _autoMap
+    private var autoMapJob: kotlinx.coroutines.Job? = null
+
+    /** Maps history + watchlist in the background (existing mappings are kept). */
+    fun startAutoMap() {
+        if (autoMapJob?.isActive == true) return
+        autoMapJob = app.scope.launch {
+            _autoMap.value = AutoMapState.Running(0, 0)
+            val summary = try {
+                service.autoMapLibrary { done, total -> _autoMap.value = AutoMapState.Running(done, total) }
+            } catch (e: CancellationException) {
+                _autoMap.value = AutoMapState.Idle
+                throw e
+            } catch (e: Exception) {
+                service.mappingSummary()
+            }
+            _autoMap.value = AutoMapState.Finished(summary)
+        }
+    }
+
     fun start() {
         app.scope.launch {
             session.state.map { it.owner }.distinctUntilChanged().collect { owner ->
+                autoMapJob?.cancel()
+                _autoMap.value = AutoMapState.Idle
                 runCatching { service.refreshConnection() }
                 if (owner != null && !owner.isDemo) flushNow()
             }
@@ -65,7 +95,10 @@ class AniListCoordinator(
                         AniListService.LoginResult.Failed("error")
                     }
                     _loginResults.trySend(result)
-                    if (result is AniListService.LoginResult.Success) flushNow()
+                    if (result is AniListService.LoginResult.Success) {
+                        flushNow()
+                        startAutoMap()
+                    }
                 }
         }
     }

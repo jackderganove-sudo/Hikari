@@ -63,7 +63,21 @@ internal data class EpisodeMetadataDto(
     @SerialName("duration_ms") val durationMs: Long = 0,
     @SerialName("is_premium_only") val isPremiumOnly: Boolean = false,
     @SerialName("episode_air_date") val airDate: String = "",
+    @SerialName("audio_locale") val audioLocale: String = "",
+    /** All language versions of this episode (same set for every dub) – used to deduplicate. */
+    val versions: List<EpisodeVersionDto> = emptyList(),
 )
+
+@Serializable
+internal data class EpisodeVersionDto(
+    val guid: String = "",
+    @SerialName("audio_locale") val audioLocale: String = "",
+    val original: Boolean = false,
+)
+
+/** Stable id across dubs: guid of the original version, else the smallest version guid. */
+internal fun List<EpisodeVersionDto>.canonicalGuid(): String =
+    firstOrNull { it.original && it.guid.isNotBlank() }?.guid ?: map { it.guid }.filter { it.isNotBlank() }.minOrNull().orEmpty()
 
 /** Generic discover panel (browse, search, watchlist, history). */
 @Serializable
@@ -185,3 +199,11 @@ internal data class ProfileDto(
 
 @Serializable
 internal data class AddWatchlistBody(@SerialName("content_id") val contentId: String)
+
+@Serializable
+internal data class UpNextEntryDto(
+    val panel: PanelDto? = null,
+    val playhead: Long = 0,
+    @SerialName("fully_watched") val fullyWatched: Boolean = false,
+    @SerialName("never_watched") val neverWatched: Boolean = false,
+)

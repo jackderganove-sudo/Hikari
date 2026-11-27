@@ -10,6 +10,7 @@ import dev.emil.hikari.core.api.dto.PlayheadDto
 import dev.emil.hikari.core.api.dto.SearchGroupDto
 import dev.emil.hikari.core.api.dto.SeasonDto
 import dev.emil.hikari.core.api.dto.SeriesDto
+import dev.emil.hikari.core.api.dto.UpNextEntryDto
 import dev.emil.hikari.core.api.dto.WatchlistEntryDto
 import dev.emil.hikari.core.api.dto.WatchlistStatusDto
 import dev.emil.hikari.core.api.dto.toDetail
@@ -47,6 +48,9 @@ data class ApiConfig(
 
 /** Watch-history entry: an episode plus the saved position. */
 data class HistoryItem(val episode: Episode, val playhead: Playhead, val datePlayed: String)
+
+/** Answer of `discover/up_next/{id}`: for a series the episode to continue with, for an episode the one after it. */
+data class UpNextEntry(val episode: Episode, val playhead: Playhead, val neverWatched: Boolean)
 
 data class HistoryPage(
     val items: List<HistoryItem>,
@@ -136,7 +140,12 @@ class CrunchyrollApi(
      * the pages already loaded are returned – a partial history beats none. Session problems
      * (sign-out, PIN, owner change) are always rethrown.
      */
-    suspend fun watchHistoryAll(pageSize: Int = 100, maxPages: Int = 50): List<HistoryItem> {
+    suspend fun watchHistoryAll(
+        pageSize: Int = 100,
+        maxPages: Int = 50,
+        /** Stop early once the loaded items are enough (e.g. enough distinct series for "Weiterschauen"). */
+        enough: (List<HistoryItem>) -> Boolean = { false },
+    ): List<HistoryItem> {
         val all = mutableListOf<HistoryItem>()
         var page = 1
         var query: List<Pair<String, String>>? = null
@@ -148,7 +157,7 @@ class CrunchyrollApi(
                 break
             }
             all += p.items
-            if (!p.hasNext) break
+            if (!p.hasNext || enough(all)) break
             query = p.nextQuery
             page++
         }
@@ -158,6 +167,24 @@ class CrunchyrollApi(
     private fun ApiException.isSessionProblem() =
         this is ApiException.StaleSession || this is ApiException.SessionExpired ||
             this is ApiException.Unauthorized || this is ApiException.ProfilePinRequired
+
+    /**
+     * `discover/up_next/{id}`. With a series ID the service answers the episode to continue
+     * with (the started one, or the next unwatched one); with an episode ID the episode after it.
+     * Null when there is nothing (finished series, last episode, 404).
+     */
+    suspend fun upNext(id: String): UpNextEntry? {
+        val response = try {
+            authed { s ->
+                call<ListResponse<UpNextEntryDto>>(s, HttpMethod.Get, "/content/v2/discover/up_next/${id.path()}") {}
+            }
+        } catch (e: ApiException.NotFound) {
+            return null
+        }
+        val entry = response.data.firstOrNull() ?: return null
+        val episode = entry.panel?.toEpisode() ?: return null
+        return UpNextEntry(episode, Playhead(episode.id, entry.playhead, entry.fullyWatched), entry.neverWatched)
+    }
 
     /** Whole watchlist via `start`/`n` until the service has no more entries. */
     suspend fun watchlistAll(pageSize: Int = 100, maxPages: Int = 20): List<WatchlistItem> {

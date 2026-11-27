@@ -42,6 +42,8 @@ internal fun PanelDto.toEpisode(): Episode? {
         isPremiumOnly = meta.isPremiumOnly,
         seasonNumber = meta.seasonNumber,
         airDate = meta.airDate,
+        canonicalId = meta.versions.canonicalGuid(),
+        audioLocale = meta.audioLocale,
     )
 }
 

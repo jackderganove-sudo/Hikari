@@ -120,6 +120,7 @@ private fun DetailContent(route: DetailRoute, vm: DetailViewModel, onBack: () ->
     val watchlistBusy by vm.watchlistBusy.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val watchlistFailed = stringResource(R.string.detail_watchlist_failed)
+    val notConfigured = stringResource(R.string.anilist_not_configured)
     val context = androidx.compose.ui.platform.LocalContext.current
 
     LaunchedEffect(Unit) {
@@ -165,8 +166,12 @@ private fun DetailContent(route: DetailRoute, vm: DetailViewModel, onBack: () ->
                             dev.emil.hikari.ui.anilist.AniListBadge(
                                 badge,
                                 onClick = {
-                                    if (badge == dev.emil.hikari.ui.anilist.AniListBadgeState.Reconnect) {
-                                        scope.launch { vm.aniListLoginUrl()?.let { dev.emil.hikari.ui.anilist.openAniListLogin(context, it) } }
+                                    if (badge == dev.emil.hikari.ui.anilist.AniListBadgeState.Reconnect || badge == dev.emil.hikari.ui.anilist.AniListBadgeState.Connect) {
+                                        scope.launch {
+                                            val url = vm.aniListLoginUrl()
+                                            if (url == null) snackbar.showSnackbar(notConfigured)
+                                            else dev.emil.hikari.ui.anilist.openAniListLogin(context, url)
+                                        }
                                     } else {
                                         vm.aniList.openSheet()
                                     }

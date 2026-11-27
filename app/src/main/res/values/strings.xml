@@ -186,12 +186,53 @@
         <item quantity="one">%1$d Folge gesehen</item>
         <item quantity="other">%1$d Folgen gesehen</item>
     </plurals>
-    <string name="library_started">Angefangen</string>
+    <plurals name="library_episodes_of">
+        <item quantity="one">%1$d von %2$d Folge gesehen</item>
+        <item quantity="other">%1$d von %2$d Folgen gesehen</item>
+    </plurals>
+    <plurals name="library_episodes_started">
+        <item quantity="one">%1$d angefangen</item>
+        <item quantity="other">%1$d angefangen</item>
+    </plurals>
+    <string name="home_next_episode">Nächste Folge</string>
     <string name="library_next">Weiter: %1$s</string>
     <string name="library_local_progress">Lokaler Stand</string>
 
     <!-- AniList -->
     <string name="anilist">AniList</string>
+    <string name="settings_tracker">Tracker</string>
+    <string name="anilist_not_configured">AniList zuerst unter Profil → Tracker einrichten.</string>
+    <string name="anilist_setup_title">AniList einmalig einrichten</string>
+    <string name="anilist_setup_step1">AniList-Entwicklerseite öffnen, anmelden und „Create New Client“ tippen.</string>
+    <string name="anilist_setup_open">Entwicklerseite öffnen</string>
+    <string name="anilist_setup_step2">Diese Werte eintragen (antippen zum Kopieren) und speichern:</string>
+    <string name="anilist_setup_name_label">Name</string>
+    <string name="anilist_setup_redirect_label">Redirect URL</string>
+    <string name="anilist_setup_step3">Die angezeigte „ID“ kopieren und hier einfügen:</string>
+    <string name="anilist_setup_id_label">Client-ID</string>
+    <string name="anilist_setup_paste">Einfügen</string>
+    <string name="anilist_setup_copy">Kopieren</string>
+    <string name="anilist_setup_copied">Kopiert</string>
+    <string name="anilist_setup_save">Speichern &amp; verbinden</string>
+    <string name="anilist_connect_chip">Mit AniList verbinden</string>
+    <string name="anilist_mapping_overview">Zuordnungen</string>
+    <string name="anilist_automap_running">Zuordnungen werden berechnet …</string>
+    <string name="anilist_automap_running_n">Zuordnungen werden berechnet … %1$d / %2$d</string>
+    <string name="anilist_mapping_none_yet">Noch keine Zuordnungen.</string>
+    <plurals name="anilist_mapped_n">
+        <item quantity="one">%1$d zugeordnet</item>
+        <item quantity="other">%1$d zugeordnet</item>
+    </plurals>
+    <plurals name="anilist_check_n">
+        <item quantity="one">%1$d bitte prüfen</item>
+        <item quantity="other">%1$d bitte prüfen</item>
+    </plurals>
+    <plurals name="anilist_unmapped_n">
+        <item quantity="one">%1$d nicht gefunden</item>
+        <item quantity="other">%1$d nicht gefunden</item>
+    </plurals>
+    <string name="anilist_suggestion">Vorschlag: %1$s</string>
+    <string name="anilist_remap">Neu zuordnen</string>
     <string name="anilist_settings_desc">Gesehene Folgen optional mit deinem AniList-Konto abgleichen. Gilt nur für dieses Hikari-Profil.</string>
     <string name="anilist_client_id">AniList-Client-ID</string>
     <string name="anilist_client_id_help">Im AniList-Entwicklerbereich anlegen, Redirect-URL: hikari://anilist</string>
@@ -211,7 +252,6 @@
         <item quantity="other">%1$d Einträge warten auf das Senden</item>
     </plurals>
     <string name="anilist_demo_unavailable">In der Demo nicht verfügbar.</string>
-    <string name="anilist_no_client_id">Bitte zuerst eine Client-ID eintragen.</string>
     <string name="anilist_login_success">Mit AniList verbunden (%1$s)</string>
     <string name="anilist_login_state">AniList-Anmeldung abgelehnt: Sie wurde nicht gerade in Hikari gestartet oder ist abgelaufen.</string>
     <string name="anilist_login_failed">AniList-Anmeldung fehlgeschlagen.</string>

@@ -79,6 +79,8 @@ import kotlinx.coroutines.launch
 
 sealed interface AniListBadgeState {
     data object Hidden : AniListBadgeState
+    /** Not connected: small "Mit AniList verbinden" chip. */
+    data object Connect : AniListBadgeState
     data object Reconnect : AniListBadgeState
     data object Loading : AniListBadgeState
     data class Mapped(val media: AniListMedia) : AniListBadgeState
@@ -113,7 +115,11 @@ class AniListSeasonController(private val service: AniListService, private val s
     fun bind(connection: AniListConnection, seriesId: String, seriesTitle: String, season: Season?, episodes: List<Episode>?) {
         badgeJob?.cancel()
         when (connection) {
-            AniListConnection.Disconnected -> { _badge.value = AniListBadgeState.Hidden; target = null; return }
+            AniListConnection.Disconnected -> {
+                _badge.value = if (service.available) AniListBadgeState.Connect else AniListBadgeState.Hidden
+                target = null
+                return
+            }
             AniListConnection.NeedsReconnect -> { _badge.value = AniListBadgeState.Reconnect; return }
             is AniListConnection.Connected -> Unit
         }
@@ -191,6 +197,15 @@ class AniListSeasonController(private val service: AniListService, private val s
 @Composable
 fun AniListBadge(state: AniListBadgeState, onClick: () -> Unit, modifier: Modifier = Modifier) {
     if (state == AniListBadgeState.Hidden) return
+    if (state == AniListBadgeState.Connect) {
+        androidx.compose.material3.AssistChip(
+            onClick = onClick,
+            label = { Text(stringResource(R.string.anilist_connect_chip)) },
+            leadingIcon = { Icon(Icons.Rounded.Link, null, Modifier.size(16.dp)) },
+            modifier = modifier,
+        )
+        return
+    }
     val interaction = remember { MutableInteractionSource() }
     val attention = state is AniListBadgeState.NeedsCheck || state == AniListBadgeState.Reconnect
     Surface(
@@ -230,7 +245,7 @@ fun AniListBadge(state: AniListBadgeState, onClick: () -> Unit, modifier: Modifi
                     }
                     is AniListBadgeState.NeedsCheck -> Text(stringResource(R.string.anilist_badge_check), style = MaterialTheme.typography.labelMedium)
                     is AniListBadgeState.Mapped -> MappedLabel(s.media)
-                    AniListBadgeState.Hidden -> Unit
+                    AniListBadgeState.Hidden, AniListBadgeState.Connect -> Unit
                 }
             }
         }
