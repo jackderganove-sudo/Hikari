@@ -100,6 +100,7 @@ import dev.emil.hikari.ui.components.staggeredEntrance
 import dev.emil.hikari.ui.nav.DetailRoute
 import dev.emil.hikari.ui.theme.CoverTheme
 import dev.emil.hikari.ui.theme.LocalHikariMotion
+import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -133,6 +134,11 @@ private fun DetailContent(route: DetailRoute, vm: DetailViewModel, onBack: () ->
         }
     }
 
+    val mappingSheet by vm.aniList.sheet.collectAsStateWithLifecycle()
+    mappingSheet?.let { sheet ->
+        dev.emil.hikari.ui.anilist.AniListMappingSheet(sheet, vm.aniList::search, vm.aniList::choose, vm.aniList::dismissSheet)
+    }
+
     val loaded = (page as? UiState.Content)?.value
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar, Modifier.navigationBarsPadding()) },
@@ -153,6 +159,21 @@ private fun DetailContent(route: DetailRoute, vm: DetailViewModel, onBack: () ->
                         watchlistEnabled = loaded != null,
                         onToggleWatchlist = vm::toggleWatchlist,
                         onCover = vm::onCoverBitmap,
+                        aniListBadge = {
+                            val badge by vm.aniList.badge.collectAsStateWithLifecycle()
+                            val scope = androidx.compose.runtime.rememberCoroutineScope()
+                            dev.emil.hikari.ui.anilist.AniListBadge(
+                                badge,
+                                onClick = {
+                                    if (badge == dev.emil.hikari.ui.anilist.AniListBadgeState.Reconnect) {
+                                        scope.launch { vm.aniListLoginUrl()?.let { dev.emil.hikari.ui.anilist.openAniListLogin(context, it) } }
+                                    } else {
+                                        vm.aniList.openSheet()
+                                    }
+                                },
+                                modifier = Modifier.padding(top = 8.dp),
+                            )
+                        },
                     )
                 }
                 when (val p = page) {
@@ -195,6 +216,7 @@ private fun Header(
     watchlistEnabled: Boolean,
     onToggleWatchlist: () -> Unit,
     onCover: (android.graphics.Bitmap) -> Unit,
+    aniListBadge: @Composable () -> Unit = {},
 ) {
     val summary = page?.detail?.summary
     val title = summary?.title ?: route.title
@@ -263,6 +285,7 @@ private fun Header(
                 }
                 Spacer(Modifier.height(12.dp))
                 WatchlistButton(inWatchlist, watchlistBusy, watchlistEnabled, onToggleWatchlist)
+                aniListBadge()
             }
         }
     }

@@ -21,6 +21,9 @@ import dev.emil.hikari.core.data.session.SessionManager
 import io.ktor.client.engine.HttpClientEngine
 import androidx.room.RoomDatabase
 import org.koin.dsl.module
+import dev.emil.hikari.core.api.anilist.AniListApi
+import dev.emil.hikari.core.data.anilist.AniListService
+import dev.emil.hikari.core.data.library.LibraryRepository
 import dev.emil.hikari.core.api.playback.PlaybackApi
 import dev.emil.hikari.core.data.playback.ApplicationScope
 import dev.emil.hikari.core.data.playback.LeaseStore
@@ -45,7 +48,7 @@ val dataModule = module {
     single { createHikariHttpClient(get<HttpClientEngine>()) }
     single { buildHikariDatabase(get<RoomDatabase.Builder<HikariDatabase>>()) }
     single { get<HikariDatabase>().cacheDao() }
-    single { CatalogCache(get(), get<HikariDatabase>().playheadDao()) }
+    single { CatalogCache(get(), get<HikariDatabase>().playheadDao(), get<HikariDatabase>().aniListDao()) }
     single { HikariPreferences(get()) }
 
     single { AuthApi(get()) }
@@ -85,4 +88,14 @@ val dataModule = module {
     single { ProgressRepository(get<HikariDatabase>().playheadDao()) }
     single { PlayerPreferences(get()) }
     single { PlaybackService(get(), get(), get(), get(), get(), get()) }
+
+    // ---- library + AniList ----
+    single { LibraryRepository(get(), get(), get(), get(), get()) }
+    single { AniListApi(get()) }
+    single {
+        AniListService(get(), get(), get(), get<HikariDatabase>().aniListDao(), get(), get(), getOrNull<AniListConfig>()?.defaultClientId.orEmpty())
+    }
 }
+
+/** Platform-provided AniList defaults (client ID from local.properties via BuildConfig). */
+data class AniListConfig(val defaultClientId: String)

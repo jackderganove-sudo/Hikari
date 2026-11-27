@@ -12,6 +12,13 @@ import kotlinx.serialization.Serializable
 internal data class ListResponse<T>(
     val total: Int = 0,
     val data: List<T> = emptyList(),
+    val meta: PageMetaDto = PageMetaDto(),
+)
+
+@Serializable
+internal data class PageMetaDto(
+    @SerialName("next_page") val nextPage: String? = null,
+    @SerialName("total_before_filter") val totalBeforeFilter: Int? = null,
 )
 
 @Serializable
@@ -55,6 +62,7 @@ internal data class EpisodeMetadataDto(
     @SerialName("sequence_number") val sequenceNumber: Double = 0.0,
     @SerialName("duration_ms") val durationMs: Long = 0,
     @SerialName("is_premium_only") val isPremiumOnly: Boolean = false,
+    @SerialName("episode_air_date") val airDate: String = "",
 )
 
 /** Generic discover panel (browse, search, watchlist, history). */
@@ -123,6 +131,7 @@ internal data class EpisodeDto(
     val description: String = "",
     val images: ImagesDto = ImagesDto(),
     @SerialName("is_premium_only") val isPremiumOnly: Boolean = false,
+    @SerialName("episode_air_date") val airDate: String = "",
 )
 
 @Serializable

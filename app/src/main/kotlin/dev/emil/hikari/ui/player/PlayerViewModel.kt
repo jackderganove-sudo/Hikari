@@ -23,7 +23,6 @@ import dev.emil.hikari.core.data.playback.ApplicationScope
 import dev.emil.hikari.core.data.playback.PlaybackService
 import dev.emil.hikari.core.data.playback.PlaybackSource
 import dev.emil.hikari.core.data.playback.PlayerSettings
-import dev.emil.hikari.core.data.playback.ProgressRepository
 import dev.emil.hikari.core.data.playback.ProgressTracker
 import dev.emil.hikari.core.data.playback.SyncState
 import dev.emil.hikari.core.data.prefs.HikariPreferences
@@ -39,6 +38,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import dev.emil.hikari.anilist.AniListCoordinator
+import dev.emil.hikari.core.data.anilist.AniListAction
+import dev.emil.hikari.core.data.anilist.AniListService
+import dev.emil.hikari.core.data.playback.ProgressRepository
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -96,6 +99,8 @@ data class PlayerUiState(
     val seasonEpisodes: List<Episode> = emptyList(),
     val settings: PlayerSettings = PlayerSettings(),
     val doubleTapSeconds: Int = 10,
+    /** "Folge 5 bei AniList eintragen?" / "Als Rewatch eintragen?" (mode "Nachfragen"). */
+    val aniListPrompt: AniListAction? = null,
 )
 
 @OptIn(UnstableApi::class)
@@ -104,6 +109,8 @@ class PlayerViewModel(
     private val service: PlaybackService,
     private val prefs: HikariPreferences,
     private val app: ApplicationScope,
+    private val aniList: AniListService,
+    private val aniListCoordinator: AniListCoordinator,
     private val args: PlayerArgs,
 ) : AndroidViewModel(application) {
 
@@ -126,6 +133,9 @@ class PlayerViewModel(
     private var autoSkipJob: Job? = null
     private var nextJob: Job? = null
     private var silentReopenAttempted = false
+    private val aniListStarted = mutableSetOf<String>()
+    private val aniListWatched = mutableSetOf<String>()
+    private var aniListPromptJob: Job? = null
 
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -219,6 +229,7 @@ class PlayerViewModel(
                 service.controller.startKeepAlive(viewModelScope) { player.currentPosition / 1000 }
                 launch { delay(8_000); _state.update { it.copy(showResumeChip = false) } }
                 launch { loadSideData(episode, src) }
+                if (aniListStarted.add(episode.id)) launch { handleAniList(aniList.onEpisodeStarted(episode)) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -312,6 +323,12 @@ class PlayerViewModel(
             if (showNext && s.settings.autoplayNext && nextJob == null) startNextCountdown()
             if (!showNext) cancelNextCountdown(dismiss = false)
 
+            val ep = s.episode
+            if (ep.id !in aniListWatched && ProgressRepository.isWatched(pos, dur, skipEvents.creditsStartMs)) {
+                aniListWatched += ep.id
+                viewModelScope.launch { handleAniList(aniList.onEpisodeWatched(ep)) }
+            }
+
             if (System.currentTimeMillis() - lastProgressTick >= 1_000) {
                 lastProgressTick = System.currentTimeMillis()
                 tracker?.onTick(pos, dur, player.isPlaying)
@@ -320,6 +337,42 @@ class PlayerViewModel(
     }
 
     private fun kotlinx.coroutines.CoroutineScope.isActiveSafe() = coroutineContext.isActive
+
+    // ---- AniList ----
+
+    private fun handleAniList(action: AniListAction) {
+        when (action) {
+            AniListAction.None -> Unit
+            AniListAction.Queued -> aniListCoordinator.flushInBackground() // leftovers go to WorkManager
+            is AniListAction.AskSync, is AniListAction.AskRewatch -> {
+                _state.update { it.copy(aniListPrompt = action) }
+                aniListPromptJob?.cancel()
+                aniListPromptJob = viewModelScope.launch {
+                    delay(15_000)
+                    _state.update { it.copy(aniListPrompt = null) }
+                }
+            }
+        }
+    }
+
+    fun confirmAniList() {
+        val prompt = _state.value.aniListPrompt ?: return
+        dismissAniList()
+        // app scope: the write must not die with the player
+        app.scope.launch {
+            when (prompt) {
+                is AniListAction.AskSync -> aniList.confirm(prompt)
+                is AniListAction.AskRewatch -> aniList.confirmRewatch(prompt)
+                else -> Unit
+            }
+            aniListCoordinator.flushNow()
+        }
+    }
+
+    fun dismissAniList() {
+        aniListPromptJob?.cancel()
+        _state.update { it.copy(aniListPrompt = null) }
+    }
 
     private fun startAutoSkip(prompt: SkipPrompt.Auto) {
         autoSkipJob = viewModelScope.launch {

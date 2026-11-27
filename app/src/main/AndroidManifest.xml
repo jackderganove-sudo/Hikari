@@ -41,5 +41,21 @@
             android:screenOrientation="sensorLandscape"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden|navigation|uiMode|density"
             android:theme="@style/Theme.Hikari.Player" />
+
+        <!-- AniList OAuth redirect. Exported for the browser; tokens are only accepted with the
+             single-use state nonce of a login started in Hikari (see AniListService). -->
+        <activity
+            android:name=".anilist.AniListAuthActivity"
+            android:exported="true"
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="hikari" android:host="anilist" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

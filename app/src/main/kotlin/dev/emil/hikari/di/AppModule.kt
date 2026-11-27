@@ -13,6 +13,8 @@ import dev.emil.hikari.core.data.platform.LocaleProvider
 import dev.emil.hikari.core.data.platform.SecretStore
 import dev.emil.hikari.core.data.prefs.createPreferencesDataStore
 import dev.emil.hikari.ui.detail.DetailViewModel
+import dev.emil.hikari.ui.library.LibraryViewModel
+import dev.emil.hikari.ui.anilist.AniListSettingsViewModel
 import dev.emil.hikari.ui.home.HomeViewModel
 import dev.emil.hikari.ui.login.LoginViewModel
 import dev.emil.hikari.ui.nav.RootViewModel
@@ -53,7 +55,12 @@ val appModule = module {
         }
     }
 
+    single { dev.emil.hikari.core.data.di.AniListConfig(BuildConfig.ANILIST_CLIENT_ID) }
+    single { dev.emil.hikari.anilist.AniListCoordinator(androidContext(), get(), get(), get()) }
+
     viewModelOf(::RootViewModel)
+    viewModelOf(::LibraryViewModel)
+    viewModelOf(::AniListSettingsViewModel)
     viewModelOf(::LoginViewModel)
     viewModelOf(::ProfilesViewModel)
     viewModelOf(::HomeViewModel)
@@ -61,5 +68,5 @@ val appModule = module {
     viewModelOf(::DetailViewModel)
     viewModelOf(::SettingsViewModel)
     viewModelOf(::PinLockViewModel)
-    viewModel { params -> PlayerViewModel(androidApplication(), get(), get(), get(), params.get()) }
+    viewModel { params -> PlayerViewModel(androidApplication(), get(), get(), get(), get(), get(), params.get()) }
 }

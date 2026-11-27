@@ -282,6 +282,10 @@ fun SettingsScreen(isDemo: Boolean, onOpenApiShapes: () -> Unit, vm: SettingsVie
             }
         }
 
+        // ---- AniList (per profile) ----
+        item { SectionTitle(R.string.anilist) }
+        item { dev.emil.hikari.ui.anilist.AniListSettingsSection(isDemo) }
+
         // ---- account ----
         item { SectionTitle(R.string.settings_account) }
         item {
@@ -370,7 +374,7 @@ private fun SwitchRow(title: String, desc: String, checked: Boolean, onChange: (
 
 /** Connected expressive toggle buttons (single choice). */
 @Composable
-private fun <T> LabeledChoices(label: String, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+internal fun <T> LabeledChoices(label: String, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {

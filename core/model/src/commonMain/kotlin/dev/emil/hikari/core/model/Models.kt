@@ -76,6 +76,8 @@ data class Episode(
     val thumbnail: Artwork = Artwork.None,
     val isPremiumOnly: Boolean = false,
     val seasonNumber: Int? = null,
+    /** ISO date of the first broadcast (used for AniList matching). */
+    val airDate: String = "",
 )
 
 /** Saved watch position of one episode. */

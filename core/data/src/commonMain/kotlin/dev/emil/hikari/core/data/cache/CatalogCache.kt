@@ -6,7 +6,11 @@ import kotlin.time.Clock
 import kotlinx.serialization.KSerializer
 
 /** Typed JSON snapshots of catalogue data, scoped per [Owner]. */
-class CatalogCache(private val dao: CacheDao, private val playheads: PlayheadDao? = null) {
+class CatalogCache(
+    private val dao: CacheDao,
+    private val playheads: PlayheadDao? = null,
+    private val anilist: AniListDao? = null,
+) {
 
     suspend fun <T> get(owner: Owner, key: String, serializer: KSerializer<T>): T? =
         dao.get(owner.key, key)?.let { runCatching { HikariJson.decodeFromString(serializer, it.json) }.getOrNull() }
@@ -26,6 +30,8 @@ class CatalogCache(private val dao: CacheDao, private val playheads: PlayheadDao
         dao.deleteEntriesWithPrefix(prefix)
         dao.deleteColorsWithPrefix(prefix)
         playheads?.deleteWithPrefix(prefix)
+        anilist?.deleteMappingsWithPrefix(prefix)
+        anilist?.deleteQueueWithPrefix(prefix)
     }
 
     suspend fun countForAccount(accountId: String): Int = dao.countWithPrefix("$accountId:")

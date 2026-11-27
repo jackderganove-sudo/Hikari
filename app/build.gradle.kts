@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.serialization)
@@ -15,6 +17,12 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+        // AniList client ID: local.properties `ANILIST_CLIENT_ID=…` (never committed); can also be set in the app.
+        val localProps = Properties().apply {
+            rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
+        }
+        val aniListId = (localProps.getProperty("ANILIST_CLIENT_ID") ?: "").filter { it.isDigit() }
+        buildConfigField("String", "ANILIST_CLIENT_ID", "\"$aniListId\"")
     }
 
     buildTypes {
@@ -87,6 +95,8 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.material.kolor)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.browser)
+    implementation(libs.work.runtime)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.dash)
     implementation(libs.media3.ui.compose)

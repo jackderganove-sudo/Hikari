@@ -24,6 +24,7 @@ class HikariApp : Application(), SingletonImageLoader.Factory {
             androidContext(this@HikariApp)
             modules(appModule, dataModule, BuildDebugTools.koinModule)
         }
+        org.koin.java.KoinJavaComponent.get<dev.emil.hikari.anilist.AniListCoordinator>(dev.emil.hikari.anilist.AniListCoordinator::class.java).start()
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =

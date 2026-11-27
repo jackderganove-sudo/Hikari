@@ -27,6 +27,8 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -66,6 +68,7 @@ import dev.emil.hikari.ui.components.LocalSharedTransitionScope
 import dev.emil.hikari.ui.components.hikariGlow
 import dev.emil.hikari.ui.detail.DetailScreen
 import dev.emil.hikari.ui.home.HomeScreen
+import dev.emil.hikari.ui.library.LibraryScreen
 import dev.emil.hikari.ui.login.LoginScreen
 import dev.emil.hikari.ui.pin.PinLockScreen
 import dev.emil.hikari.ui.profiles.ProfilesScreen
@@ -122,6 +125,7 @@ private data class Tab(val route: Any, val routeClass: KClass<*>, val label: Int
 private val tabs = listOf(
     Tab(HomeRoute, HomeRoute::class, R.string.nav_home, Icons.Outlined.Home, Icons.Rounded.Home),
     Tab(SearchRoute, SearchRoute::class, R.string.nav_search, Icons.Outlined.Search, Icons.Rounded.Search),
+    Tab(LibraryRoute, LibraryRoute::class, R.string.nav_library, Icons.Outlined.VideoLibrary, Icons.Rounded.VideoLibrary),
     Tab(SettingsRoute, SettingsRoute::class, R.string.nav_profile, Icons.Outlined.Person, Icons.Rounded.Person),
 )
 
@@ -135,6 +139,7 @@ private fun MainScaffold(isDemo: Boolean) {
     val showBar = destination == null || tabs.any { destination.hasRoute(it.routeClass) }
     val wide = LocalConfiguration.current.screenWidthDp >= 600
 
+    AniListLoginResults(snackbar)
     CompositionLocalProvider(LocalSnackbar provides snackbar) {
         Scaffold(
             snackbarHost = { SnackbarHost(snackbar) },
@@ -181,6 +186,23 @@ private fun MainScaffold(isDemo: Boolean) {
     }
 }
 
+/** Result of an AniList login that came back through the browser redirect. */
+@Composable
+private fun AniListLoginResults(snackbar: SnackbarHostState) {
+    val coordinator = org.koin.compose.koinInject<dev.emil.hikari.anilist.AniListCoordinator>()
+    val res = androidx.compose.ui.platform.LocalResources.current
+    androidx.compose.runtime.LaunchedEffect(coordinator) {
+        coordinator.loginResults.collect { r ->
+            val text = when (r) {
+                is dev.emil.hikari.core.data.anilist.AniListService.LoginResult.Success -> res.getString(R.string.anilist_login_success, r.userName)
+                dev.emil.hikari.core.data.anilist.AniListService.LoginResult.StateMismatch -> res.getString(R.string.anilist_login_state)
+                is dev.emil.hikari.core.data.anilist.AniListService.LoginResult.Failed -> res.getString(R.string.anilist_login_failed)
+            }
+            snackbar.showSnackbar(text)
+        }
+    }
+}
+
 @Composable
 private fun TabIcon(tab: Tab, selected: Boolean) {
     Icon(
@@ -218,6 +240,11 @@ private fun MainNavHost(nav: NavHostController, isDemo: Boolean, motion: HikariM
                 composable<SearchRoute> {
                     CompositionLocalProvider(LocalNavAnimatedScope provides this) {
                         SearchScreen(onOpenSeries = { nav.navigate(it) })
+                    }
+                }
+                composable<LibraryRoute> {
+                    CompositionLocalProvider(LocalNavAnimatedScope provides this) {
+                        LibraryScreen(onOpenSeries = { nav.navigate(it) })
                     }
                 }
                 composable<SettingsRoute> {

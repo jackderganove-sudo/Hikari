@@ -45,6 +45,7 @@ class DetailViewModel(
     private val repo: CatalogRepository,
     saved: SavedStateHandle,
     session: SessionManager,
+    private val aniListService: dev.emil.hikari.core.data.anilist.AniListService,
 ) : ViewModel() {
     val route: DetailRoute = saved.toRoute<DetailRoute>()
     private val seriesId = route.seriesId
@@ -91,9 +92,30 @@ class DetailViewModel(
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
+    /** AniList badge + mapping sheet for the selected season (hidden without a connection). */
+    val aniList = dev.emil.hikari.ui.anilist.AniListSeasonController(aniListService, viewModelScope)
+
     init {
         viewModelScope.launch { _coverSeed.value = runCatching { repo.coverColor(seriesId) }.getOrNull() }
+        viewModelScope.launch {
+            combine(aniListService.connection, page, _selectedSeason, episodes) { c, p, s, e ->
+                val content = (p as? UiState.Content)?.value
+                val season = content?.seasons?.firstOrNull { it.id == s }
+                val eps = (e as? UiState.Content)?.value?.episodes?.takeIf { list -> list.all { it.seasonId.isBlank() || it.seasonId == s } }
+                AniListKey(c, content?.detail?.summary?.title ?: route.title, season, eps)
+            }.distinctUntilChanged().collect { k -> aniList.bind(k.connection, seriesId, k.title, k.season, k.episodes) }
+        }
     }
+
+    private data class AniListKey(
+        val connection: dev.emil.hikari.core.data.anilist.AniListConnection,
+        val title: String,
+        val season: dev.emil.hikari.core.model.Season?,
+        val episodes: List<dev.emil.hikari.core.model.Episode>?,
+    )
+
+    /** "AniList neu verbinden" on the badge: start the login right away. */
+    suspend fun aniListLoginUrl(): String? = aniListService.beginLogin()
 
     private suspend fun ensureSeasonSelected(page: SeriesPage) {
         if (_selectedSeason.value != null || page.seasons.isEmpty()) return

@@ -41,6 +41,7 @@ internal fun PanelDto.toEpisode(): Episode? {
         thumbnail = images.thumbnail.toArtwork(),
         isPremiumOnly = meta.isPremiumOnly,
         seasonNumber = meta.seasonNumber,
+        airDate = meta.airDate,
     )
 }
 
@@ -90,6 +91,7 @@ internal fun EpisodeDto.toEpisode(): Episode = Episode(
     thumbnail = images.thumbnail.toArtwork(),
     isPremiumOnly = isPremiumOnly,
     seasonNumber = seasonNumber,
+    airDate = airDate,
 )
 
 internal fun PlayheadDto.toPlayhead() = Playhead(contentId, playhead, fullyWatched)

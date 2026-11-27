@@ -221,6 +221,16 @@ fun PlayerScreen(
                 }
             }
 
+            // AniList question (mode "Nachfragen" / rewatch)
+            AnimatedVisibility(
+                state.aniListPrompt != null && !locked,
+                enter = slideInVertically(motion.spatial()) { -it } + fadeIn(),
+                exit = slideOutVertically { -it } + fadeOut(),
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 16.dp),
+            ) {
+                AniListPrompt(state.aniListPrompt, onYes = vm::confirmAniList, onNo = vm::dismissAniList)
+            }
+
             // sync failure is visible, never hidden
             if (state.sync is SyncState.Failed && controlsVisible) {
                 Row(
@@ -457,6 +467,30 @@ private fun ErrorOverlay(message: String, retryable: Boolean, onRetry: () -> Uni
                 OutlinedButton(onClick = onClose, colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) { Text(stringResource(R.string.back)) }
                 if (retryable) Button(onClick = onRetry, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.state_retry)) }
             }
+        }
+    }
+}
+
+@Composable
+private fun AniListPrompt(prompt: dev.emil.hikari.core.data.anilist.AniListAction?, onYes: () -> Unit, onNo: () -> Unit) {
+    val text = when (prompt) {
+        is dev.emil.hikari.core.data.anilist.AniListAction.AskSync -> stringResource(R.string.anilist_ask_sync, prompt.episode)
+        is dev.emil.hikari.core.data.anilist.AniListAction.AskRewatch -> stringResource(R.string.anilist_ask_rewatch, prompt.title)
+        else -> return
+    }
+    androidx.compose.material3.Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = Color.Black.copy(alpha = 0.78f),
+        contentColor = Color.White,
+        modifier = Modifier.hikariGlow(RoundedCornerShape(28.dp), radius = 14.dp),
+    ) {
+        Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("AL", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = androidx.compose.ui.text.font.FontWeight.Black)
+            Spacer(Modifier.width(10.dp))
+            Text(text, style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.width(8.dp))
+            TextButton(onClick = onNo, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text(stringResource(R.string.anilist_no)) }
+            Button(onClick = onYes, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.anilist_yes)) }
         }
     }
 }

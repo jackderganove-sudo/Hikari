@@ -75,7 +75,7 @@ class TestEnv(val debug: Boolean = true) {
     private val dir = Files.createTempDirectory("hikari-test")
     val prefs = HikariPreferences(createPreferencesDataStore(dir.resolve("prefs.preferences_pb").toString()))
     val db = buildHikariDatabase(inMemoryDatabaseBuilder())
-    val cache = CatalogCache(db.cacheDao(), db.playheadDao())
+    val cache = CatalogCache(db.cacheDao(), db.playheadDao(), db.aniListDao())
     val app = AppInfo("0.1.0-test", isDebug = debug)
     val auth = AuthApi(http)
     val clientProfiles = ClientProfileRepository(CredentialsFetcher(http), prefs, secrets, app, LocaleProvider { "de-DE" })

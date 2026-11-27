@@ -34,6 +34,7 @@ import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
+import io.ktor.http.decodeURLQueryComponent
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLPathPart
 
@@ -46,6 +47,16 @@ data class ApiConfig(
 
 /** Watch-history entry: an episode plus the saved position. */
 data class HistoryItem(val episode: Episode, val playhead: Playhead, val datePlayed: String)
+
+data class HistoryPage(
+    val items: List<HistoryItem>,
+    val hasNext: Boolean,
+    /** Query parameters of `meta.next_page` (the service's own cursor), null if it has none. */
+    val nextQuery: List<Pair<String, String>>? = null,
+)
+
+/** One watchlist page; behaves like its item list. [rawCount] = entries the service returned. */
+class WatchlistPage(private val items: List<WatchlistItem>, val rawCount: Int) : List<WatchlistItem> by items
 
 /**
  * Watchlist entry; the service returns the *next* episode panel per series plus its
@@ -92,24 +103,88 @@ class CrunchyrollApi(
             .map { it.toSeriesSummary() }
     }
 
-    suspend fun watchHistory(pageSize: Int = 30): List<HistoryItem> = authed { s ->
-        // same parameter set as crunchyroll-rs / crunchyroll-linux: page + page_size (+ locale, audio)
-        call<ListResponse<HistoryEntryDto>>(s, HttpMethod.Get, "/content/v2/${s.accountId.path()}/watch-history") {
-            parameter("page", 1)
-            parameter("page_size", pageSize)
+    suspend fun watchHistory(pageSize: Int = 30): List<HistoryItem> = watchHistoryPage(1, pageSize).items
+
+    /**
+     * One page of the watch history. [query] (from the previous page's `meta.next_page`) is sent
+     * verbatim when given – the service rejects hand-built follow-up pages
+     * (`content.get_watch_history_v2.format…`, seen on a real account); only the query is taken,
+     * never another host or path.
+     */
+    suspend fun watchHistoryPage(page: Int, pageSize: Int = 100, query: List<Pair<String, String>>? = null): HistoryPage {
+        val response = authed { s ->
+            call<ListResponse<HistoryEntryDto>>(s, HttpMethod.Get, "/content/v2/${s.accountId.path()}/watch-history") {
+                if (query != null) {
+                    query.forEach { (k, v) -> parameter(k, v) }
+                } else {
+                    // same parameter set as crunchyroll-rs / crunchyroll-linux: page + page_size
+                    parameter("page", page)
+                    parameter("page_size", pageSize)
+                }
+            }
         }
-    }.data.mapNotNull { entry ->
-        val episode = entry.panel?.toEpisode() ?: return@mapNotNull null
-        HistoryItem(episode, Playhead(episode.id, entry.playhead, entry.fullyWatched), entry.datePlayed)
+        val items = response.data.mapNotNull { entry ->
+            val episode = entry.panel?.toEpisode() ?: return@mapNotNull null
+            HistoryItem(episode, Playhead(episode.id, entry.playhead, entry.fullyWatched), entry.datePlayed)
+        }
+        val next = response.meta.nextPage
+        return HistoryPage(items, hasNext = !next.isNullOrBlank() && response.data.isNotEmpty(), nextQuery = next?.let(::queryOf))
     }
 
-    suspend fun watchlist(count: Int = 50): List<WatchlistItem> = authed { s ->
-        call<ListResponse<WatchlistEntryDto>>(s, HttpMethod.Get, "/content/v2/discover/${s.accountId.path()}/watchlist") {
-            parameter("n", count)
-            parameter("order", "desc")
-            parameter("sort_by", "date_updated")
+    /**
+     * All history pages the service exposes (bounded to [maxPages]). If a follow-up page fails,
+     * the pages already loaded are returned – a partial history beats none. Session problems
+     * (sign-out, PIN, owner change) are always rethrown.
+     */
+    suspend fun watchHistoryAll(pageSize: Int = 100, maxPages: Int = 50): List<HistoryItem> {
+        val all = mutableListOf<HistoryItem>()
+        var page = 1
+        var query: List<Pair<String, String>>? = null
+        while (page <= maxPages) {
+            val p = try {
+                watchHistoryPage(page, pageSize, query)
+            } catch (e: ApiException) {
+                if (page == 1 || e.isSessionProblem()) throw e
+                break
+            }
+            all += p.items
+            if (!p.hasNext) break
+            query = p.nextQuery
+            page++
         }
-    }.data.mapNotNull { entry ->
+        return all
+    }
+
+    private fun ApiException.isSessionProblem() =
+        this is ApiException.StaleSession || this is ApiException.SessionExpired ||
+            this is ApiException.Unauthorized || this is ApiException.ProfilePinRequired
+
+    /** Whole watchlist via `start`/`n` until the service has no more entries. */
+    suspend fun watchlistAll(pageSize: Int = 100, maxPages: Int = 20): List<WatchlistItem> {
+        val all = mutableListOf<WatchlistItem>()
+        var start = 0
+        repeat(maxPages) {
+            val page = watchlist(count = pageSize, start = start)
+            all += page
+            if (page.rawCount < pageSize) return all.distinctBy { it.seriesId }
+            start += page.rawCount
+        }
+        return all.distinctBy { it.seriesId }
+    }
+
+    suspend fun watchlist(count: Int = 50, start: Int = 0): WatchlistPage {
+        val response = authed { s ->
+            call<ListResponse<WatchlistEntryDto>>(s, HttpMethod.Get, "/content/v2/discover/${s.accountId.path()}/watchlist") {
+                parameter("n", count)
+                if (start > 0) parameter("start", start)
+                parameter("order", "desc")
+                parameter("sort_by", "date_updated")
+            }
+        }
+        return WatchlistPage(mapWatchlist(response.data), rawCount = response.data.size)
+    }
+
+    private fun mapWatchlist(data: List<WatchlistEntryDto>): List<WatchlistItem> = data.mapNotNull { entry ->
         val panel = entry.panel ?: return@mapNotNull null
         val episode = panel.toEpisode()
         when {
@@ -320,4 +395,14 @@ class CrunchyrollApi(
     }
 
     private fun String.path(): String = encodeURLPathPart()
+}
+
+/** Query parameters of a `next_page` link like `/content/v2/…/watch-history?page=2&page_size=100`; null without a query. */
+internal fun queryOf(link: String): List<Pair<String, String>>? {
+    val q = link.substringAfter('?', "").substringBefore('#')
+    if (q.isBlank()) return null
+    return q.split('&').mapNotNull { part ->
+        val i = part.indexOf('=')
+        if (i <= 0) null else part.substring(0, i).decodeURLQueryComponent() to part.substring(i + 1).decodeURLQueryComponent(plusIsSpace = true)
+    }.takeIf { it.isNotEmpty() }
 }

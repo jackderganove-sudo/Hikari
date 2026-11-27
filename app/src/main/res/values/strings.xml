@@ -28,6 +28,7 @@
     <string name="nav_home">Start</string>
     <string name="nav_search">Suche</string>
     <string name="nav_profile">Profil</string>
+    <string name="nav_library">Meine Liste</string>
 
     <!-- Home -->
     <string name="home_continue">Weiterschauen</string>
@@ -167,4 +168,80 @@
     <string name="settings_quality_mobile">Qualität mit mobilen Daten</string>
     <string name="settings_double_tap">Doppeltippen spult</string>
     <string name="settings_attribution">Demo-Video: „Tears of Steel“ © Blender Foundation (mango.blender.org), CC BY 3.0.</string>
+
+    <!-- Meine Liste -->
+    <string name="library_title">Meine Liste</string>
+    <string name="library_tab_watchlist">Watchlist</string>
+    <string name="library_tab_history">Verlauf</string>
+    <string name="library_tab_watched">Gesehen</string>
+    <string name="library_empty_watchlist">Deine Watchlist ist leer. Füge Serien auf ihrer Detailseite hinzu.</string>
+    <string name="library_empty_history">Noch nichts angesehen.</string>
+    <string name="library_empty_watched">Noch keine Serien angesehen.</string>
+    <string name="library_removed">„%1$s“ entfernt</string>
+    <string name="library_undo">Rückgängig</string>
+    <string name="library_remove_failed">Konnte nicht aus der Watchlist entfernt werden.</string>
+    <string name="library_remove_hint">Entfernen</string>
+    <string name="library_enter_pin">PIN eingeben</string>
+    <plurals name="library_episodes_watched">
+        <item quantity="one">%1$d Folge gesehen</item>
+        <item quantity="other">%1$d Folgen gesehen</item>
+    </plurals>
+    <string name="library_started">Angefangen</string>
+    <string name="library_next">Weiter: %1$s</string>
+    <string name="library_local_progress">Lokaler Stand</string>
+
+    <!-- AniList -->
+    <string name="anilist">AniList</string>
+    <string name="anilist_settings_desc">Gesehene Folgen optional mit deinem AniList-Konto abgleichen. Gilt nur für dieses Hikari-Profil.</string>
+    <string name="anilist_client_id">AniList-Client-ID</string>
+    <string name="anilist_client_id_help">Im AniList-Entwicklerbereich anlegen, Redirect-URL: hikari://anilist</string>
+    <string name="anilist_connect">Mit AniList verbinden</string>
+    <string name="anilist_reconnect">AniList neu verbinden</string>
+    <string name="anilist_reconnect_desc">Die Anmeldung ist abgelaufen. Ausstehende Einträge bleiben gespeichert und werden nach dem Verbinden gesendet.</string>
+    <string name="anilist_connected_as">Verbunden als %1$s</string>
+    <string name="anilist_expires">Anmeldung gültig bis %1$s</string>
+    <string name="anilist_disconnect">Trennen</string>
+    <string name="anilist_disconnect_confirm">AniList für dieses Profil trennen? Die Zuordnungen bleiben erhalten.</string>
+    <string name="anilist_mode">Synchronisation</string>
+    <string name="anilist_mode_auto">Automatisch</string>
+    <string name="anilist_mode_ask">Nachfragen</string>
+    <string name="anilist_mode_off">Aus</string>
+    <plurals name="anilist_queue">
+        <item quantity="one">%1$d Eintrag wartet auf das Senden</item>
+        <item quantity="other">%1$d Einträge warten auf das Senden</item>
+    </plurals>
+    <string name="anilist_demo_unavailable">In der Demo nicht verfügbar.</string>
+    <string name="anilist_no_client_id">Bitte zuerst eine Client-ID eintragen.</string>
+    <string name="anilist_login_success">Mit AniList verbunden (%1$s)</string>
+    <string name="anilist_login_state">AniList-Anmeldung abgelehnt: Sie wurde nicht gerade in Hikari gestartet oder ist abgelaufen.</string>
+    <string name="anilist_login_failed">AniList-Anmeldung fehlgeschlagen.</string>
+    <string name="anilist_no_browser">Kein Browser gefunden.</string>
+    <string name="anilist_badge_check">Zuordnung prüfen</string>
+    <string name="anilist_badge_none">AniList zuordnen</string>
+    <string name="anilist_badge_loading">AniList …</string>
+    <string name="anilist_badge_not_listed">Nicht in deiner Liste</string>
+    <string name="anilist_status_current">Schaue ich</string>
+    <string name="anilist_status_planning">Geplant</string>
+    <string name="anilist_status_completed">Abgeschlossen</string>
+    <string name="anilist_status_dropped">Abgebrochen</string>
+    <string name="anilist_status_paused">Pausiert</string>
+    <string name="anilist_status_repeating">Rewatch</string>
+    <string name="anilist_mapping_title">AniList-Zuordnung</string>
+    <string name="anilist_mapping_for">Staffel: %1$s</string>
+    <string name="anilist_mapping_search">Auf AniList suchen</string>
+    <string name="anilist_mapping_none">Keine Zuordnung</string>
+    <string name="anilist_mapping_confirm">Bestätigen</string>
+    <string name="anilist_mapping_current">Aktuell</string>
+    <string name="anilist_mapping_link">Crunchyroll-Link</string>
+    <string name="anilist_mapping_empty">Keine Treffer.</string>
+    <string name="anilist_mapping_failed">AniList ist gerade nicht erreichbar.</string>
+    <plurals name="anilist_episodes_n">
+        <item quantity="one">%1$d Folge</item>
+        <item quantity="other">%1$d Folgen</item>
+    </plurals>
+    <string name="anilist_confidence">%1$d %%</string>
+    <string name="anilist_ask_sync">Folge %1$d bei AniList eintragen?</string>
+    <string name="anilist_ask_rewatch">„%1$s“ als Rewatch eintragen?</string>
+    <string name="anilist_yes">Eintragen</string>
+    <string name="anilist_no">Nein</string>
 </resources>

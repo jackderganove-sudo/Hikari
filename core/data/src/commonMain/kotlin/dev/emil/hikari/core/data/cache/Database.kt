@@ -62,6 +62,62 @@ interface PlayheadDao {
     suspend fun deleteWithPrefix(prefix: String)
 }
 
+/** Crunchyroll season → AniList media, per owner. [mediaId] null = "no mapping" chosen. */
+@Entity(tableName = "anilist_mapping", primaryKeys = ["ownerKey", "seasonId"])
+data class AniListMappingEntity(
+    val ownerKey: String,
+    val seasonId: String,
+    val seriesId: String,
+    val mediaId: Int?,
+    val confidence: Double,
+    /** auto | confirmed | manual | pending */
+    val source: String,
+    val mediaTitle: String?,
+    val mediaEpisodes: Int?,
+)
+
+/** Pending AniList write, one per medium (highest progress wins). */
+@Entity(tableName = "anilist_queue", primaryKeys = ["ownerKey", "mediaId"])
+data class AniListQueueEntity(
+    val ownerKey: String,
+    val mediaId: Int,
+    val progress: Int?,
+    val status: String?,
+    val repeat: Int?,
+    val attempts: Int,
+    val nextAttemptAtMs: Long,
+)
+
+@Dao
+interface AniListDao {
+    @Query("SELECT * FROM anilist_mapping WHERE ownerKey = :owner AND seasonId = :seasonId")
+    suspend fun mapping(owner: String, seasonId: String): AniListMappingEntity?
+
+    @Query("SELECT * FROM anilist_mapping WHERE ownerKey = :owner AND seriesId = :seriesId")
+    suspend fun mappingsForSeries(owner: String, seriesId: String): List<AniListMappingEntity>
+
+    @Upsert
+    suspend fun putMapping(entity: AniListMappingEntity)
+
+    @Query("SELECT * FROM anilist_queue WHERE ownerKey = :owner ORDER BY nextAttemptAtMs")
+    suspend fun queue(owner: String): List<AniListQueueEntity>
+
+    @Query("SELECT * FROM anilist_queue WHERE ownerKey = :owner AND mediaId = :mediaId")
+    suspend fun queued(owner: String, mediaId: Int): AniListQueueEntity?
+
+    @Upsert
+    suspend fun enqueue(entity: AniListQueueEntity)
+
+    @Query("DELETE FROM anilist_queue WHERE ownerKey = :owner AND mediaId = :mediaId")
+    suspend fun dequeue(owner: String, mediaId: Int)
+
+    @Query("DELETE FROM anilist_mapping WHERE substr(ownerKey, 1, length(:prefix)) = :prefix")
+    suspend fun deleteMappingsWithPrefix(prefix: String)
+
+    @Query("DELETE FROM anilist_queue WHERE substr(ownerKey, 1, length(:prefix)) = :prefix")
+    suspend fun deleteQueueWithPrefix(prefix: String)
+}
+
 @Dao
 interface CacheDao {
     @Query("SELECT * FROM cache_entry WHERE ownerKey = :owner AND `key` = :key")
@@ -88,15 +144,16 @@ interface CacheDao {
 }
 
 @Database(
-    entities = [CacheEntry::class, CoverColorEntry::class, LocalPlayhead::class],
-    version = 2,
+    entities = [CacheEntry::class, CoverColorEntry::class, LocalPlayhead::class, AniListMappingEntity::class, AniListQueueEntity::class],
+    version = 3,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 @ConstructedBy(HikariDatabaseConstructor::class)
 abstract class HikariDatabase : RoomDatabase() {
     abstract fun cacheDao(): CacheDao
     abstract fun playheadDao(): PlayheadDao
+    abstract fun aniListDao(): AniListDao
 }
 
 @Suppress("NO_ACTUAL_FOR_EXPECT", "KotlinNoActualForExpect")

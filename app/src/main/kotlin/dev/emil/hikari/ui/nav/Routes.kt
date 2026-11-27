@@ -6,6 +6,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object SearchRoute
 
+@Serializable data object LibraryRoute
+
 @Serializable data object SettingsRoute
 
 @Serializable data object ApiShapesRoute
