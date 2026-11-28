@@ -64,6 +64,12 @@ class PlayerLogicTest {
         assertEquals(SubtitleChoice.Off, chooseSubtitles(null, "de-DE", hard, soft, "de-DE"), "dubbed in my language: no subs")
         assertEquals(SubtitleChoice.Hard("de-DE"), chooseSubtitles(null, "de-AT", hard, soft, "ja-JP"), "language match without region")
         assertEquals(SubtitleChoice.Off, chooseSubtitles("es-ES", "de-DE", hard, soft, "ja-JP"), "unavailable → never invented")
+        // "Soft-Subs bevorzugen": soft ASS wins over the hardsub stream, but only with libass
+        val both = setOf("de-DE")
+        assertEquals(SubtitleChoice.Hard("de-DE"), chooseSubtitles(null, "de-DE", both, both, "ja-JP"), "hardsub stays the default")
+        assertEquals(SubtitleChoice.Soft("de-DE"), chooseSubtitles(null, "de-DE", both, both, "ja-JP", preferSoft = true))
+        assertEquals(SubtitleChoice.Hard("de-DE"), chooseSubtitles(null, "de-DE", both, both, "ja-JP", preferSoft = true, libassAvailable = false))
+        assertEquals(SubtitleChoice.Off, chooseSubtitles(PlayerSettings.SUBTITLES_OFF, "de-DE", both, both, "ja-JP", preferSoft = true))
     }
 
     @Test
@@ -72,5 +78,13 @@ class PlayerLogicTest {
         assertEquals(-15_000, swipeSeekOffsetMs(-0.5f, 20_000), "short clips use a 30 s span")
         assertEquals("1:02:03", formatTime(3_723_000))
         assertEquals("4:05", formatTime(245_000))
+    }
+
+    @Test
+    fun assGoesToLibassVttToMedia3() {
+        assertEquals(SubtitleRenderer.Libass, subtitleRendererFor("ass", libassAvailable = true))
+        assertEquals(SubtitleRenderer.Libass, subtitleRendererFor("SSA", libassAvailable = true))
+        assertEquals(SubtitleRenderer.Media3, subtitleRendererFor("vtt", libassAvailable = true))
+        assertEquals(SubtitleRenderer.Media3, subtitleRendererFor("ass", libassAvailable = false), "no native lib → Media3 fallback")
     }
 }

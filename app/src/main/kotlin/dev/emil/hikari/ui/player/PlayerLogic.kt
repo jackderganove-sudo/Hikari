@@ -92,6 +92,9 @@ fun chooseSubtitles(
     hardSubs: Set<String>,
     softSubs: Set<String>,
     audioLocale: String,
+    /** "Soft-Subs bevorzugen": the soft ASS track wins over a hardsub stream – only with libass. */
+    preferSoft: Boolean = false,
+    libassAvailable: Boolean = true,
 ): SubtitleChoice {
     if (preferred == PlayerSettings.SUBTITLES_OFF) return SubtitleChoice.Off
     val wanted = preferred ?: appLocale
@@ -99,7 +102,17 @@ fun chooseSubtitles(
     if (preferred == null && audioLocale.equals(wanted, ignoreCase = true)) return SubtitleChoice.Off
     fun match(set: Set<String>): String? =
         set.firstOrNull { it.equals(wanted, true) } ?: set.firstOrNull { it.substringBefore('-').equals(wanted.substringBefore('-'), true) }
+    if (preferSoft && libassAvailable) match(softSubs)?.let { return SubtitleChoice.Soft(it) }
+    // default: hardsub stays preferred (exact rendering, no device work)
     match(hardSubs)?.let { return SubtitleChoice.Hard(it) }
     match(softSubs)?.let { return SubtitleChoice.Soft(it) }
     return SubtitleChoice.Off
 }
+
+/** Who draws a soft subtitle. */
+enum class SubtitleRenderer { Libass, Media3 }
+
+/** ASS/SSA with full styling through libass (overlay above the video); VTT and fallbacks through Media3. */
+fun subtitleRendererFor(format: String, libassAvailable: Boolean): SubtitleRenderer =
+    if (libassAvailable && (format.equals("ass", true) || format.equals("ssa", true))) SubtitleRenderer.Libass else SubtitleRenderer.Media3
+

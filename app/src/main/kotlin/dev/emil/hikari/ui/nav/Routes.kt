@@ -12,6 +12,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object ApiShapesRoute
 
+@Serializable data object LicensesRoute
+
 /**
  * Detail screen. Title and artwork are passed along so the header can render (and the
  * shared element can land) before the network answers. [sharedKey] identifies the card

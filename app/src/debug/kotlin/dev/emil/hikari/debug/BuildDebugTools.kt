@@ -276,8 +276,38 @@ object BuildDebugTools : DebugTools {
                 },
                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
             )
+            DebugToggle(
+                "Messmodus (kein Sync)",
+                "Kein Fortschritts-Sync (weder lokal noch Crunchyroll, kein Keepalive-Playhead) und kein AniList-Sync – für die L3-Messung",
+                appSettings?.debugMeasureMode == true,
+            ) { v -> scope.launch { prefs.setDebugMeasureMode(v) } }
+            DebugToggle(
+                "Akku niedrig simulieren",
+                "Tut so, als wäre der Akku bei 10 % (Upscaling-Abschaltung testen)",
+                appSettings?.debugSimulateLowBattery == true,
+            ) { v -> scope.launch { prefs.setDebugSimulateLowBattery(v) } }
+            DebugToggle(
+                "Überhitzung simulieren",
+                "Tut so, als wäre der Thermal-Status CRITICAL",
+                appSettings?.debugSimulateHot == true,
+            ) { v -> scope.launch { prefs.setDebugSimulateHot(v) } }
+            Text(
+                "L3-Höchstauflösung (gemessen): ${appSettings?.l3MaxHeight?.takeIf { it > 0 }?.let { "${it}p" } ?: "unbekannt"}",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
             Button(onClick = onOpenApiShapes, modifier = Modifier.fillMaxWidth()) { Text("API-Struktur anzeigen") }
         }
+    }
+
+    @Composable
+    private fun DebugToggle(title: String, desc: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+        ListItem(
+            headlineContent = { Text(title) },
+            supportingContent = { Text(desc) },
+            trailingContent = { Switch(checked = checked, onCheckedChange = onChange) },
+            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
+        )
     }
 
     @Composable
@@ -328,6 +358,11 @@ object BuildDebugTools : DebugTools {
                 Mono("Widevine   System ${stats.widevineSystem} · aktiv ${stats.widevineActive}")
                 Mono("Angeboten  ${stats.offeredHeights.joinToString { "${it}p" }.ifEmpty { "–" }}")
                 Mono("Ausgabe    ${stats.output} · DRM ${stats.drm}")
+                Mono("Upscaling  ${stats.upscale}")
+                if (stats.upscaleSize.isNotEmpty()) Mono("Größe      ${stats.upscaleSize}")
+                stats.gpuMs?.let { Mono("GPU-Zeit   ${"%.2f".format(it)} ms/Frame (glFinish, Obergrenze)") }
+                Mono("Verworfen  ${stats.droppedFrames} Frames")
+                if (stats.measureMode) Mono("MESSMODUS  kein Fortschritts-/AniList-Sync")
             }
         }
     }

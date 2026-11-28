@@ -10,6 +10,8 @@ android {
     namespace = "dev.emil.hikari"
     compileSdk = 37
     compileSdkMinor = 2
+    // same NDK as libass-native: needed to strip the native libraries when packaging
+    ndkVersion = "30.0.16248370"
 
     defaultConfig {
         applicationId = "dev.emil.hikari"
@@ -23,6 +25,9 @@ android {
         }
         val aniListId = (localProps.getProperty("ANILIST_CLIENT_ID") ?: "").filter { it.isDigit() }
         buildConfigField("String", "ANILIST_CLIENT_ID", "\"$aniListId\"")
+        // the native subtitle libraries (libass-native) exist for these ABIs
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
@@ -97,7 +102,10 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.browser)
     implementation(libs.work.runtime)
+    implementation(project(":libass-native"))
     implementation(libs.media3.exoplayer)
+    implementation(libs.media3.effect)
+    implementation(libs.media3.ui)
     implementation(libs.media3.dash)
     implementation(libs.media3.ui.compose)
     implementation(libs.media3.session)
@@ -105,6 +113,8 @@ dependencies {
 
     testImplementation(kotlin("test"))
     testImplementation(kotlin("test-junit"))
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
 }

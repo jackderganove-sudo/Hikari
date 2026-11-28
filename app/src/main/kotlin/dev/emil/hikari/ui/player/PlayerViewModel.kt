@@ -70,6 +70,26 @@ data class PlayerStats(
     val offeredHeights: List<Int> = emptyList(),
     val output: String = "",
     val drm: String = "",
+    // ---- upscaling / measurement ----
+    val upscale: String = "aus",
+    val upscaleSize: String = "",
+    /** Draw time per frame incl. glFinish (upper bound of the GPU time), null = not measured. */
+    val gpuMs: Float? = null,
+    val droppedFrames: Int = 0,
+    val measureMode: Boolean = false,
+)
+
+/** Upscaling state for the player menu and the hint chip. */
+data class UpscaleUi(
+    val mode: dev.emil.hikari.core.data.playback.UpscaleMode = dev.emil.hikari.core.data.playback.UpscaleMode.Off,
+    val filter: dev.emil.hikari.core.data.playback.UpscaleFilter = dev.emil.hikari.core.data.playback.UpscaleFilter.Anime4KFast,
+    val sharpness: Float = 0.2f,
+    /** Filter currently running (L3). */
+    val active: dev.emil.hikari.core.data.playback.UpscaleFilter? = null,
+    val block: dev.emil.hikari.core.data.playback.UpscaleBlock? = null,
+    /** Short notice "Upscaling pausiert: …" (battery/heat), cleared after a few seconds. */
+    val hint: dev.emil.hikari.core.data.playback.UpscaleBlock? = null,
+    val comparing: Boolean = false,
 )
 
 data class PlayerUiState(
@@ -101,6 +121,7 @@ data class PlayerUiState(
     val doubleTapSeconds: Int = 10,
     /** "Folge 5 bei AniList eintragen?" / "Als Rewatch eintragen?" (mode "Nachfragen"). */
     val aniListPrompt: AniListAction? = null,
+    val upscale: UpscaleUi = UpscaleUi(),
 )
 
 @OptIn(UnstableApi::class)
@@ -114,10 +135,23 @@ class PlayerViewModel(
     private val args: PlayerArgs,
 ) : AndroidViewModel(application) {
 
-    private val forceL3 = BuildConfig.DEBUG && runCatchingBlockingSettings().debugForceL3
+    private val initialAppSettings = runCatchingBlockingSettings()
+    private val forceL3 = BuildConfig.DEBUG && initialAppSettings.debugForceL3
+    /** Debug measurement mode: no progress sync (local or cloud), no AniList sync. */
+    private val measureMode = BuildConfig.DEBUG && initialAppSettings.debugMeasureMode
+    val upscaler = dev.emil.hikari.ui.player.upscale.UpscaleController().also { it.timing = BuildConfig.DEBUG }
+    private var activeFilter: dev.emil.hikari.core.data.playback.UpscaleFilter? = null
+    private var device = dev.emil.hikari.core.data.playback.DeviceConditions()
+    private var l1SourceHeight = 0
+    private var l3MaxHeight: Int? = initialAppSettings.l3MaxHeight.takeIf { it > 0 }
+    private var droppedFrames = 0
+    private var hintJob: Job? = null
+    private val displayLong: Int
+    private val displayShort: Int
     private val engine = PlayerEngine(application, service, forceL3)
     val player: ExoPlayer = engine.build()
     val videoOutput: VideoOutput = SurfaceVideoOutput
+    val assHandler get() = engine.assHandler
 
     private val _state = MutableStateFlow(PlayerUiState(args.episode))
     val state: StateFlow<PlayerUiState> = _state.asStateFlow()
@@ -171,6 +205,40 @@ class PlayerViewModel(
     }
 
     init {
+        val metrics = application.resources.displayMetrics
+        displayLong = maxOf(metrics.widthPixels, metrics.heightPixels)
+        displayShort = minOf(metrics.widthPixels, metrics.heightPixels)
+        player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+            override fun onDroppedVideoFrames(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
+                this@PlayerViewModel.droppedFrames += droppedFrames
+            }
+        })
+        // battery / heat (+ debug simulation) → re-evaluate upscaling
+        viewModelScope.launch {
+            kotlinx.coroutines.flow.combine(
+                dev.emil.hikari.ui.player.upscale.DeviceConditionsMonitor.observe(application),
+                prefs.settings,
+            ) { real, app ->
+                real.copy(
+                    batteryPercent = if (BuildConfig.DEBUG && app.debugSimulateLowBattery) 10 else real.batteryPercent,
+                    charging = real.charging && !(BuildConfig.DEBUG && app.debugSimulateLowBattery),
+                    thermalStatus = if (BuildConfig.DEBUG && app.debugSimulateHot) 4 else real.thermalStatus,
+                )
+            }.collect { device = it; evaluateUpscale() }
+        }
+        viewModelScope.launch {
+            upscaler.stats.collect { u ->
+                _state.update {
+                    it.copy(
+                        stats = it.stats.copy(
+                            upscale = if (activeFilter == null) "aus" else u.error?.let { e -> "${u.filter} (Fehler: $e)" } ?: "${u.filter} · ${u.passes} Pässe",
+                            upscaleSize = if (activeFilter == null) "" else "${u.inputW}×${u.inputH} → ${u.outputW}×${u.outputH}",
+                            gpuMs = if (activeFilter == null) null else u.gpuMs,
+                        ),
+                    )
+                }
+            }
+        }
         player.addListener(listener)
         viewModelScope.launch {
             val app = prefs.settings.first()
@@ -213,7 +281,8 @@ class PlayerViewModel(
 
             val owner = service.owner
             val settings = owner?.let { service.preferences.load(it) } ?: PlayerSettings()
-            _state.update { it.copy(settings = settings) }
+            _state.update { it.copy(settings = settings, upscale = it.upscale.copy(mode = settings.upscaleMode, filter = settings.upscaleFilter, sharpness = settings.fsrSharpness)) }
+            upscaler.sharpness = dev.emil.hikari.core.data.playback.UpscalePolicy.rcasConstant(settings.fsrSharpness)
             try {
                 var src = service.open(episode)
                 val wantedAudio = settings.audioLocale
@@ -223,13 +292,18 @@ class PlayerViewModel(
                     }
                 }
                 val startMs = startAtMs ?: service.resumePositionMs(episode, accountPlayhead)
-                tracker = service.tracker(episode)
+                // measurement mode: nothing is written – no local progress, no cloud playhead
+                tracker = if (measureMode) null else service.tracker(episode)
                 applySource(src, startMs, play = true, settings = settings)
                 _state.update { it.copy(phase = PlayerPhase.Ready, showResumeChip = startMs > 0) }
-                service.controller.startKeepAlive(viewModelScope) { player.currentPosition / 1000 }
+                droppedFrames = 0
+                evaluateUpscale()
+                // the lease keepalive carries the position – not sent in measurement mode
+                if (!measureMode) service.controller.startKeepAlive(viewModelScope) { player.currentPosition / 1000 }
+                _state.update { it.copy(stats = it.stats.copy(measureMode = measureMode)) }
                 launch { delay(8_000); _state.update { it.copy(showResumeChip = false) } }
                 launch { loadSideData(episode, src) }
-                if (aniListStarted.add(episode.id)) launch { handleAniList(aniList.onEpisodeStarted(episode)) }
+                if (!measureMode && aniListStarted.add(episode.id)) launch { handleAniList(aniList.onEpisodeStarted(episode)) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -261,7 +335,10 @@ class PlayerViewModel(
         source = src
         engine.currentSource = src
         val appLocale = Locale.getDefault().let { if (it.country.isNullOrBlank()) it.language else "${it.language}-${it.country}" }
-        val choice = chooseSubtitles(settings.subtitleLocale, appLocale, src.hardSubs.keys, src.lease.softSubs.map { it.locale }.toSet(), src.audioLocale)
+        val choice = chooseSubtitles(
+            settings.subtitleLocale, appLocale, src.hardSubs.keys, src.lease.softSubs.map { it.locale }.toSet(), src.audioLocale,
+            preferSoft = settings.preferSoftSubs, libassAvailable = engine.assHandler != null,
+        )
         loadVariant(src, choice, positionMs, play)
         _state.update {
             it.copy(
@@ -270,11 +347,14 @@ class PlayerViewModel(
                 subtitle = choice,
                 subtitleOptions = listOf(SubtitleChoice.Off) +
                     src.hardSubs.keys.sorted().map { l -> SubtitleChoice.Hard(l) } +
-                    src.lease.softSubs.map { s -> s.locale }.filter { l -> l !in src.hardSubs.keys }.sorted().map { l -> SubtitleChoice.Soft(l) },
+                    src.lease.softSubs.map { s -> s.locale }
+                        // with libass the soft ASS track is a real alternative to the hardsub stream
+                        .filter { l -> engine.assHandler != null || l !in src.hardSubs.keys }
+                        .sorted().map { l -> SubtitleChoice.Soft(l) },
                 stats = it.stats.copy(
                     widevineSystem = PlayerEngine.systemWidevineLevel(),
                     output = videoOutput.name,
-                    drm = src.drm.name + if (forceL3) " (L3 erzwungen)" else "",
+                    drm = src.drm.name + when { forceL3 -> " (L3 erzwungen)"; engine.useL3 -> " (L3 fürs Upscaling)"; else -> "" },
                 ),
             )
         }
@@ -324,7 +404,7 @@ class PlayerViewModel(
             if (!showNext) cancelNextCountdown(dismiss = false)
 
             val ep = s.episode
-            if (ep.id !in aniListWatched && ProgressRepository.isWatched(pos, dur, skipEvents.creditsStartMs)) {
+            if (!measureMode && ep.id !in aniListWatched && ProgressRepository.isWatched(pos, dur, skipEvents.creditsStartMs)) {
                 aniListWatched += ep.id
                 viewModelScope.launch { handleAniList(aniList.onEpisodeWatched(ep)) }
             }
@@ -543,6 +623,18 @@ class PlayerViewModel(
             (0 until g.length).filter { g.isTrackSupported(it) }.map { g.getTrackFormat(it).height }
         }.filter { it > 0 }.distinct().sortedDescending()
         _state.update { it.copy(qualities = heights, stats = it.stats.copy(offeredHeights = heights)) }
+        val best = heights.maxOrNull() ?: return
+        if (engine.useL3) {
+            // what the service offers under L3 feeds the "Automatisch" rule from now on
+            if (l3MaxHeight != best) {
+                l3MaxHeight = best
+                app.scope.launch { runCatching { prefs.setL3MaxHeight(best) } }
+            }
+        } else {
+            val cap = _state.value.selectedQuality
+            l1SourceHeight = if (cap > 0) heights.filter { it <= cap }.maxOrNull() ?: best else best
+            evaluateUpscale()
+        }
     }
 
     private fun saveSettings(transform: (PlayerSettings) -> PlayerSettings) {
@@ -589,7 +681,7 @@ class PlayerViewModel(
             try {
                 val fresh = service.open(src.episode, src.lease.contentId.takeIf { it != src.episode.id })
                 applySource(fresh, position, resume)
-                service.controller.startKeepAlive(viewModelScope) { player.currentPosition / 1000 }
+                if (!measureMode) service.controller.startKeepAlive(viewModelScope) { player.currentPosition / 1000 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -626,7 +718,99 @@ class PlayerViewModel(
             audioCodec = a?.codecs ?: a?.sampleMimeType ?: "–",
             bufferMs = player.totalBufferedDuration,
             widevineActive = engine.activeSecurityLevel ?: "–",
+            droppedFrames = droppedFrames,
         )
+    }
+
+    // ---- upscaling ----
+
+    /** Applies [UpscalePolicy] to the current situation; switches L1 ↔ L3 by reopening at the same position. */
+    private fun evaluateUpscale() {
+        val s = _state.value
+        if (source == null || s.phase != PlayerPhase.Ready) return
+        val decision = dev.emil.hikari.core.data.playback.UpscalePolicy.decide(
+            mode = s.settings.upscaleMode,
+            filter = s.settings.upscaleFilter,
+            sourceHeight = l1SourceHeight.takeIf { it > 0 } ?: (player.videoFormat?.height ?: 0),
+            displayHeight = displayShort,
+            l3MaxHeight = l3MaxHeight,
+            device = device,
+        )
+        val previousBlock = s.upscale.block
+        _state.update { it.copy(upscale = it.upscale.copy(block = decision.block)) }
+        // a short, visible notice when battery/heat stop upscaling (never silently)
+        val pauseReason = decision.block?.takeIf {
+            s.settings.upscaleMode != dev.emil.hikari.core.data.playback.UpscaleMode.Off &&
+                (it == dev.emil.hikari.core.data.playback.UpscaleBlock.BatteryLow || it == dev.emil.hikari.core.data.playback.UpscaleBlock.Thermal)
+        }
+        if (pauseReason != null && pauseReason != previousBlock) showUpscaleHint(pauseReason)
+
+        val wantL3 = decision.useL3 || forceL3
+        val wantFilter = decision.filter
+        val needsDrm = source?.drm != dev.emil.hikari.core.data.playback.DrmKind.None
+        val levelChanges = needsDrm && wantL3 != engine.useL3
+        when {
+            levelChanges && wantL3 -> {
+                // L1 → L3: frames of the secure decoder must never reach the GL pipeline, so the
+                // L1 stream stops before the effect is set; then reopen at the same position
+                val resume = player.playWhenReady
+                player.stop()
+                engine.useL3 = true
+                if (wantFilter != activeFilter) setEffect(wantFilter)
+                reopenSilently(resume)
+            }
+            levelChanges -> {
+                // L3 → L1: remove the effect first, then reopen with the device's level
+                val resume = player.playWhenReady
+                if (wantFilter != activeFilter) setEffect(wantFilter)
+                engine.useL3 = false
+                reopenSilently(resume)
+            }
+            wantFilter != activeFilter -> setEffect(wantFilter)
+        }
+    }
+
+    private fun setEffect(filter: dev.emil.hikari.core.data.playback.UpscaleFilter?) {
+        // L1 never calls setVideoEffects until upscaling was used once (secure path untouched)
+        if (filter == null && activeFilter == null) return
+        activeFilter = filter
+        val effects = filter?.let { listOf(dev.emil.hikari.ui.player.upscale.UpscaleEffect(getApplication(), it, displayLong, displayShort, upscaler)) }.orEmpty()
+        player.setVideoEffects(effects)
+        _state.update { it.copy(upscale = it.upscale.copy(active = filter)) }
+    }
+
+    private fun showUpscaleHint(reason: dev.emil.hikari.core.data.playback.UpscaleBlock) {
+        hintJob?.cancel()
+        _state.update { it.copy(upscale = it.upscale.copy(hint = reason)) }
+        hintJob = viewModelScope.launch {
+            delay(5_000)
+            _state.update { it.copy(upscale = it.upscale.copy(hint = null)) }
+        }
+    }
+
+    fun setUpscaleMode(mode: dev.emil.hikari.core.data.playback.UpscaleMode) {
+        saveSettings { it.copy(upscaleMode = mode) }
+        _state.update { it.copy(upscale = it.upscale.copy(mode = mode)) }
+        evaluateUpscale()
+    }
+
+    fun setUpscaleFilter(filter: dev.emil.hikari.core.data.playback.UpscaleFilter) {
+        saveSettings { it.copy(upscaleFilter = filter) }
+        _state.update { it.copy(upscale = it.upscale.copy(filter = filter)) }
+        evaluateUpscale()
+    }
+
+    fun setFsrSharpness(stops: Float) {
+        val v = dev.emil.hikari.core.data.playback.UpscalePolicy.clampSharpness(stops)
+        upscaler.sharpness = dev.emil.hikari.core.data.playback.UpscalePolicy.rcasConstant(v) // live, no restart
+        _state.update { it.copy(upscale = it.upscale.copy(sharpness = v)) }
+        saveSettings { it.copy(fsrSharpness = v) }
+    }
+
+    /** Hold-to-compare: while pressed the filter is bypassed (plain bilinear image). */
+    fun setComparing(pressed: Boolean) {
+        upscaler.bypass = pressed
+        _state.update { it.copy(upscale = it.upscale.copy(comparing = pressed)) }
     }
 
     override fun onCleared() {
@@ -634,6 +818,7 @@ class PlayerViewModel(
         service.controller.releaseAsync()
         player.removeListener(listener)
         player.release()
+        runCatching { engine.assHandler?.release() }
         super.onCleared()
     }
 

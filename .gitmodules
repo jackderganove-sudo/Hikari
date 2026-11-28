@@ -1,0 +1,4 @@
+[submodule "libass-native/src/main/cpp/libass-cmake"]
+	path = libass-native/src/main/cpp/libass-cmake
+	url = https://github.com/peerless2012/libass-cmake.git
+	ignore = dirty

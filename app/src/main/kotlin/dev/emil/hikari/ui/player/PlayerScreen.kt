@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.AutoFixOff
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
@@ -132,6 +133,15 @@ fun PlayerScreen(
                     .aspectRatio(state.videoAspect, matchHeightConstraintsFirst = screenAspect > state.videoAspect)
                     .graphicsLayer { scaleX = fill; scaleY = fill },
             )
+            // subtitles on top of the video (libass overlay / Media3 cues), not zoomed with it
+            SubtitleOverlay(
+                player = vm.player,
+                assHandler = vm.assHandler,
+                keepOriginal = state.settings.keepOriginalSubStyle,
+                scale = state.settings.subtitleScale,
+                bottomMarginDp = state.settings.subtitleBottomMarginDp,
+                modifier = Modifier.aspectRatio(state.videoAspect, matchHeightConstraintsFirst = screenAspect > state.videoAspect),
+            )
         }
 
         if (isInPip) return@Box
@@ -221,6 +231,34 @@ fun PlayerScreen(
                 }
             }
 
+            // upscaling paused by battery/heat: short visible notice, never silent
+            AnimatedVisibility(
+                state.upscale.hint != null,
+                enter = slideInVertically(motion.spatial()) { -it } + fadeIn(),
+                exit = slideOutVertically { -it } + fadeOut(),
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = if (state.aniListPrompt != null) 80.dp else 16.dp),
+            ) {
+                state.upscale.hint?.let { reason ->
+                    Row(
+                        Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.75f)).padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.AutoFixOff, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(upscaleHintText(reason), color = Color.White, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+
+            // hold-to-compare while controls are visible and a filter runs
+            if (state.upscale.active != null && controlsVisible && !locked && sheet == null) {
+                CompareButton(
+                    state.upscale.comparing,
+                    vm::setComparing,
+                    Modifier.align(Alignment.TopEnd).padding(top = 72.dp, end = 24.dp),
+                )
+            }
+
             // AniList question (mode "Nachfragen" / rewatch)
             AnimatedVisibility(
                 state.aniListPrompt != null && !locked,
@@ -289,6 +327,10 @@ fun PlayerScreen(
                 onSubtitle = { vm.selectSubtitle(it); sheet = null },
                 onSpeed = { vm.setSpeed(it); sheet = null },
                 onEpisode = { vm.playEpisode(it); sheet = null },
+                onUpscaleMode = vm::setUpscaleMode,
+                onUpscaleFilter = vm::setUpscaleFilter,
+                onSharpness = vm::setFsrSharpness,
+                onCompare = vm::setComparing,
             )
         }
     }

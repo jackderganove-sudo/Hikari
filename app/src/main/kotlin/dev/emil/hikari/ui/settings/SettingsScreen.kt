@@ -136,7 +136,7 @@ class SettingsViewModel(
 }
 
 @Composable
-fun SettingsScreen(isDemo: Boolean, onOpenApiShapes: () -> Unit, onOpenSeries: (dev.emil.hikari.ui.nav.DetailRoute) -> Unit = {}, vm: SettingsViewModel = koinViewModel()) {
+fun SettingsScreen(isDemo: Boolean, onOpenApiShapes: () -> Unit, onOpenSeries: (dev.emil.hikari.ui.nav.DetailRoute) -> Unit = {}, onOpenLicenses: () -> Unit = {}, vm: SettingsViewModel = koinViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val session by vm.sessionState.collectAsStateWithLifecycle()
     val motion = LocalHikariMotion.current
@@ -279,6 +279,44 @@ fun SettingsScreen(isDemo: Boolean, onOpenApiShapes: () -> Unit, onOpenSeries: (
                     listOf(5 to "5 s", 10 to "10 s", 15 to "15 s", 30 to "30 s"),
                     settings.doubleTapSeconds,
                 ) { sec -> vm.setDoubleTap(sec) }
+                // ---- subtitles (libass) ----
+                SwitchRow(stringResource(R.string.settings_prefer_soft_subs), stringResource(R.string.settings_prefer_soft_subs_desc), ps.preferSoftSubs) { v -> vm.updatePlayer { it.copy(preferSoftSubs = v) } }
+                SwitchRow(stringResource(R.string.settings_sub_original), stringResource(R.string.settings_sub_original_desc), ps.keepOriginalSubStyle) { v -> vm.updatePlayer { it.copy(keepOriginalSubStyle = v) } }
+                if (!ps.keepOriginalSubStyle) {
+                    LabeledChoices(
+                        stringResource(R.string.settings_sub_size),
+                        listOf(0.8f to "80 %", 1f to "100 %", 1.25f to "125 %", 1.5f to "150 %"),
+                        ps.subtitleScale,
+                    ) { v -> vm.updatePlayer { it.copy(subtitleScale = v) } }
+                    LabeledChoices(
+                        stringResource(R.string.settings_sub_margin),
+                        listOf(0 to "0", 16 to "16 dp", 32 to "32 dp", 56 to "56 dp"),
+                        ps.subtitleBottomMarginDp,
+                    ) { v -> vm.updatePlayer { it.copy(subtitleBottomMarginDp = v) } }
+                }
+                // ---- upscaling ----
+                LabeledChoices(
+                    stringResource(R.string.upscale_mode),
+                    listOf(
+                        dev.emil.hikari.core.data.playback.UpscaleMode.Off to stringResource(R.string.upscale_off),
+                        dev.emil.hikari.core.data.playback.UpscaleMode.Auto to stringResource(R.string.upscale_auto),
+                        dev.emil.hikari.core.data.playback.UpscaleMode.Always to stringResource(R.string.upscale_always),
+                    ),
+                    ps.upscaleMode,
+                ) { m -> vm.updatePlayer { it.copy(upscaleMode = m) } }
+                if (ps.upscaleMode != dev.emil.hikari.core.data.playback.UpscaleMode.Off) {
+                    LabeledChoices(
+                        stringResource(R.string.upscale_filter),
+                        dev.emil.hikari.core.data.playback.UpscaleFilter.entries.map { it to it.label },
+                        ps.upscaleFilter,
+                    ) { f -> vm.updatePlayer { it.copy(upscaleFilter = f) } }
+                    Text(
+                        stringResource(R.string.settings_upscale_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                    )
+                }
             }
         }
 
@@ -310,6 +348,14 @@ fun SettingsScreen(isDemo: Boolean, onOpenApiShapes: () -> Unit, onOpenSeries: (
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp),
+            )
+        }
+        item {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.licenses_title)) },
+                supportingContent = { Text(stringResource(R.string.licenses_row_desc)) },
+                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
+                modifier = Modifier.clickableRow { onOpenLicenses() },
             )
         }
     }

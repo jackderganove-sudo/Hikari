@@ -9,3 +9,6 @@ captures/
 *.aab
 *.jks
 *.keystore
+
+# native build of libass-native
+libass-native/.cxx/

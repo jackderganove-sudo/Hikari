@@ -16,6 +16,14 @@ import androidx.media3.exoplayer.drm.ExoMediaDrm
 import androidx.media3.exoplayer.drm.FrameworkMediaDrm
 import androidx.media3.exoplayer.drm.MediaDrmCallback
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
+import io.github.peerless2012.ass.media.AssHandler
+import io.github.peerless2012.ass.media.AssHandlerConfig
+import io.github.peerless2012.ass.media.kt.withAssMkvSupport
+import io.github.peerless2012.ass.media.kt.withAssSupport
+import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
+import io.github.peerless2012.ass.media.type.AssRenderType
 import dev.emil.hikari.core.api.playback.SoftSubtitle
 import dev.emil.hikari.core.data.playback.DrmKind
 import dev.emil.hikari.core.data.playback.PlaybackService
@@ -97,28 +105,55 @@ class PlayerEngine(
         }
     }
 
-    private val drmSessionManager: DrmSessionManager by lazy {
+    /**
+     * Widevine level for the next media item: false = the device's level (L1 on the Pixel, normal
+     * case), true = forced L3 so upscaling shaders can read the frames. Switching takes effect when
+     * the item is set again (the player reopens the stream at the same position).
+     */
+    @Volatile var useL3: Boolean = forceL3
+
+    private fun drmManager(l3: Boolean): DrmSessionManager =
         DefaultDrmSessionManager.Builder()
             .setUuidAndExoMediaDrmProvider(C.WIDEVINE_UUID) { uuid ->
                 FrameworkMediaDrm.newInstance(uuid).also { drm ->
-                    // Phase 3 (upscaling via TextureView/GL) needs L3; debug can force it to compare.
-                    if (forceL3) runCatching { drm.setPropertyString("securityLevel", "L3") }
+                    if (l3) runCatching { drm.setPropertyString("securityLevel", "L3") }
                     activeSecurityLevel = runCatching { drm.getPropertyString("securityLevel") }.getOrNull()
                 }
             }
             .setMultiSession(false)
             .build(drmCallback)
-    }
+
+    private val l1Manager: DrmSessionManager by lazy { drmManager(l3 = false) }
+    private val l3Manager: DrmSessionManager by lazy { drmManager(l3 = true) }
+
+    /**
+     * libass for ASS soft subs, drawn as its own overlay above the video (OVERLAY_CANVAS), so it
+     * works with the secure SurfaceView/L1 path. Null if the native libraries can't be loaded –
+     * Media3 then handles subtitles (text only).
+     */
+    val assHandler: AssHandler? = if (LibassSupport.available) {
+        AssHandler(AssRenderType.OVERLAY_CANVAS, AssHandlerConfig(maxRenderPixels = 2560 * 1440))
+    } else null
 
     fun build(): ExoPlayer {
-        val dataSource = OkHttpDataSource.Factory(http)
-        val mediaSources = DefaultMediaSourceFactory(context)
-            .setDataSourceFactory(dataSource)
+        // http(s) through OkHttp (auth only for Crunchyroll hosts); asset:// for the demo ASS file
+        val dataSource = androidx.media3.datasource.DefaultDataSource.Factory(context, OkHttpDataSource.Factory(http))
+        val handler = assHandler
+        val parserFactory = handler?.let { AssSubtitleParserFactory(it) }
+        val extractors = DefaultExtractorsFactory().let { e -> if (handler != null) e.withAssMkvSupport(parserFactory!!, handler) else e }
+        val mediaSources = DefaultMediaSourceFactory(dataSource, extractors)
             .setDrmSessionManagerProvider { item ->
-                if (item.localConfiguration?.drmConfiguration != null) drmSessionManager else DrmSessionManager.DRM_UNSUPPORTED
+                when {
+                    item.localConfiguration?.drmConfiguration == null -> DrmSessionManager.DRM_UNSUPPORTED
+                    useL3 -> l3Manager
+                    else -> l1Manager
+                }
             }
+        parserFactory?.let { mediaSources.setSubtitleParserFactory(it) }
+        val renderers = DefaultRenderersFactory(context).let { r -> if (handler != null) r.withAssSupport(handler) else r }
         return ExoPlayer.Builder(context)
             .setMediaSourceFactory(mediaSources)
+            .setRenderersFactory(renderers)
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
                 /* handleAudioFocus = */ true,
@@ -127,6 +162,7 @@ class PlayerEngine(
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(10_000)
             .build()
+            .also { player -> handler?.init(player) }
     }
 
     /** Media item for [manifestUrl] (main or hardsub variant) plus optional soft subtitle. */
@@ -139,8 +175,7 @@ class PlayerEngine(
             builder.setDrmConfiguration(MediaItem.DrmConfiguration.Builder(C.WIDEVINE_UUID).build())
         }
         if (softSub != null) {
-            // TODO(Phase 3): libass renderer (e.g. ass-media) for soft subs with full ASS styling;
-            //  Media3's SSA parser keeps text only. Hardsub manifests are preferred meanwhile.
+            // ASS/SSA → libass (full styling, AssSubtitleParserFactory); VTT → Media3
             val mime = if (softSub.format == "ass" || softSub.format == "ssa") MimeTypes.TEXT_SSA else MimeTypes.TEXT_VTT
             builder.setSubtitleConfigurations(
                 listOf(

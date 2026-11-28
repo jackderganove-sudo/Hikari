@@ -144,7 +144,7 @@
     <string name="player_audio">Audio</string>
     <string name="player_subtitles">Untertitel</string>
     <string name="player_subtitles_off">Aus (Original)</string>
-    <string name="player_subtitles_soft">einfach</string>
+    <string name="player_subtitles_soft">Soft-Sub (ASS)</string>
     <string name="player_speed">Geschwindigkeit</string>
     <string name="player_speed_normal">Normal</string>
     <string name="player_error_streams">Zu viele gleichzeitige Streams. Beende die Wiedergabe auf einem anderen Gerät und versuche es erneut.</string>
@@ -284,4 +284,33 @@
     <string name="anilist_ask_rewatch">„%1$s“ als Rewatch eintragen?</string>
     <string name="anilist_yes">Eintragen</string>
     <string name="anilist_no">Nein</string>
+    <!-- Subtitles (libass) -->
+    <string name="settings_prefer_soft_subs">Soft-Subs bevorzugen</string>
+    <string name="settings_prefer_soft_subs_desc">ASS-Untertitel mit libass statt eingebrannter Untertitel (Hardsub), wenn verfügbar</string>
+    <string name="settings_sub_original">Original-Styling behalten</string>
+    <string name="settings_sub_original_desc">Schrift, Größe und Position wie in der ASS-Datei</string>
+    <string name="settings_sub_size">Untertitelgröße</string>
+    <string name="settings_sub_margin">Abstand vom unteren Rand</string>
+    <string name="settings_upscale_hint" formatted="false">Upscaling spielt über Widevine L3 (Bild für die GPU lesbar). Unter 20 % Akku oder bei Überhitzung wird es pausiert. Im Player: Menü → Bildverbesserung.</string>
+    <!-- Upscaling -->
+    <string name="upscale_title">Bildverbesserung</string>
+    <string name="upscale_mode">Upscaling</string>
+    <string name="upscale_off">Aus</string>
+    <string name="upscale_auto">Automatisch</string>
+    <string name="upscale_always">Immer</string>
+    <string name="upscale_standby">Bereit</string>
+    <string name="upscale_filter">Filter</string>
+    <string name="upscale_sharpness">Schärfe (FSR): %1$s</string>
+    <string name="upscale_hold_compare">Halten: Original</string>
+    <string name="upscale_comparing">Original (loslassen)</string>
+    <string name="upscale_status_active">Aktiv: %1$s (Widevine L3)</string>
+    <string name="upscale_status_off">Aus – Wiedergabe in voller Qualität über Widevine L1.</string>
+    <string name="upscale_status_not_needed">Nicht nötig: Die Quelle ist bereits so hoch wie der Bildschirm.</string>
+    <string name="upscale_status_l3_low">Nicht aktiv: Unter L3 gäbe es eine geringere Auflösung als jetzt.</string>
+    <string name="upscale_paused_battery" formatted="false">Upscaling pausiert: Akku unter 20 %</string>
+    <string name="upscale_paused_thermal">Upscaling pausiert: Gerät zu warm</string>
+    <string name="licenses_title">Open-Source-Lizenzen</string>
+    <string name="licenses_row_desc">libass, FriBidi (LGPL, dynamisch gelinkt), FreeType, HarfBuzz, Anime4K, FSR …</string>
+    <string name="licenses_intro">Diese Komponenten sind in Hikari enthalten. Antippen zeigt den vollständigen Lizenztext.</string>
+    <string name="licenses_source">Quellcode</string>
 </resources>

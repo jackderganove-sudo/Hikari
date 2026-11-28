@@ -26,6 +26,13 @@ data class AppSettings(
     val doubleTapSeconds: Int = 10,
     /** Debug only: force Widevine L3 to compare offered resolutions. */
     val debugForceL3: Boolean = false,
+    /** Debug only: measurement mode – no progress sync, no AniList sync. */
+    val debugMeasureMode: Boolean = false,
+    /** Debug only: pretend the battery is low / the device is hot (upscaling shut-off test). */
+    val debugSimulateLowBattery: Boolean = false,
+    val debugSimulateHot: Boolean = false,
+    /** Highest height Crunchyroll offered under L3 (last measurement), 0 = unknown. */
+    val l3MaxHeight: Int = 0,
 )
 
 fun createPreferencesDataStore(path: String): DataStore<Preferences> =
@@ -45,7 +52,25 @@ class HikariPreferences(private val store: DataStore<Preferences>) {
             motion = p[MOTION]?.let { runCatching { MotionLevel.valueOf(it) }.getOrNull() } ?: MotionLevel.Full,
             doubleTapSeconds = p[DOUBLE_TAP]?.toIntOrNull()?.coerceIn(5, 30) ?: 10,
             debugForceL3 = p[FORCE_L3] ?: false,
+            debugMeasureMode = p[MEASURE_MODE] ?: false,
+            debugSimulateLowBattery = p[SIM_BATTERY] ?: false,
+            debugSimulateHot = p[SIM_HOT] ?: false,
+            l3MaxHeight = p[L3_MAX_HEIGHT] ?: 0,
         )
+    }
+
+    suspend fun setDebugMeasureMode(enabled: Boolean) {
+        store.edit { it[MEASURE_MODE] = enabled }
+    }
+    suspend fun setDebugSimulateLowBattery(enabled: Boolean) {
+        store.edit { it[SIM_BATTERY] = enabled }
+    }
+    suspend fun setDebugSimulateHot(enabled: Boolean) {
+        store.edit { it[SIM_HOT] = enabled }
+    }
+    /** Remembers the best height offered under L3 (feeds the "Automatisch" rule). */
+    suspend fun setL3MaxHeight(height: Int) {
+        store.edit { it[L3_MAX_HEIGHT] = height }
     }
 
     suspend fun setThemeMode(mode: ThemeMode) {
@@ -121,5 +146,9 @@ class HikariPreferences(private val store: DataStore<Preferences>) {
         val DEVICE_ID = stringPreferencesKey("device_id")
         val DOUBLE_TAP = stringPreferencesKey("double_tap_seconds")
         val FORCE_L3 = booleanPreferencesKey("debug_force_l3")
+        val MEASURE_MODE = booleanPreferencesKey("debug_measure_mode")
+        val SIM_BATTERY = booleanPreferencesKey("debug_sim_battery")
+        val SIM_HOT = booleanPreferencesKey("debug_sim_hot")
+        val L3_MAX_HEIGHT = androidx.datastore.preferences.core.intPreferencesKey("l3_max_height")
     }
 }

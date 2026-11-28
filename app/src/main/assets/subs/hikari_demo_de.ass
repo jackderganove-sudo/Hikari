@@ -1,0 +1,24 @@
+[Script Info]
+; Hikari test subtitle for the libass renderer. All text is invented for this test.
+Title: Hikari libass Test
+ScriptType: v4.00+
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+PlayResX: 1920
+PlayResY: 1080
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,sans-serif,64,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,3.5,1.5,2,60,60,50,1
+Style: Sign,serif,56,&H0000E5FF,&H000000FF,&H00301000,&H00000000,1,0,0,0,100,100,2,0,1,2,0,8,60,60,60,1
+Style: Thought,sans-serif,60,&H00FFD7A8,&H000000FF,&H00402010,&H80000000,0,1,0,0,100,100,0,0,1,3,1,2,60,60,50,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.00,0:00:05.00,Default,,0,0,0,,Hikari-Testuntertitel: unten mittig, weiß mit Kontur.
+Dialogue: 0,0:00:05.20,0:00:09.00,Thought,,0,0,0,,{\i1}Kursiv und in Pastellblau – eigener Stil „Thought“.{\i0}
+Dialogue: 1,0:00:02.00,0:00:12.00,Sign,,0,0,0,,{\fad(400,400)}SCHILD OBEN · gelb, fett, mit Einblendung
+Dialogue: 0,0:00:09.20,0:00:14.00,Default,,0,0,0,,{\pos(480,700)\c&H00FF88&}Frei positioniert mit \\pos und eigener Farbe.
+Dialogue: 0,0:00:14.20,0:00:19.00,Default,,0,0,0,,{\fs90\b1}Größer{\fs64\b0} und wieder normal · Umlaute: äöü ß
+Dialogue: 0,0:00:19.20,0:00:24.00,Default,,0,0,0,,{\frz8\an5}Leicht gedreht in der Bildmitte
+Dialogue: 0,0:00:24.20,0:00:30.00,Default,,0,0,0,,{\k40}Ka{\k40}ra{\k40}o{\k40}ke{\k60}-Test {\k80}mit {\k80}Silben

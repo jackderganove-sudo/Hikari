@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Speed
@@ -38,7 +39,7 @@ import dev.emil.hikari.core.model.Episode
 import dev.emil.hikari.ui.components.ArtworkImage
 import java.util.Locale
 
-enum class PlayerSheet { Settings, Quality, Audio, Subtitles, Speed, Episodes }
+enum class PlayerSheet { Settings, Quality, Audio, Subtitles, Speed, Episodes, Upscale }
 
 private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 
@@ -53,6 +54,10 @@ fun PlayerSheets(
     onSubtitle: (SubtitleChoice) -> Unit,
     onSpeed: (Float) -> Unit,
     onEpisode: (Episode) -> Unit,
+    onUpscaleMode: (dev.emil.hikari.core.data.playback.UpscaleMode) -> Unit = {},
+    onUpscaleFilter: (dev.emil.hikari.core.data.playback.UpscaleFilter) -> Unit = {},
+    onSharpness: (Float) -> Unit = {},
+    onCompare: (Boolean) -> Unit = {},
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         when (sheet) {
@@ -64,6 +69,15 @@ fun PlayerSheets(
                 }
                 NavRow(Icons.Rounded.Subtitles, R.string.player_subtitles, subtitleLabel(state.subtitle)) { onNavigate(PlayerSheet.Subtitles) }
                 NavRow(Icons.Rounded.Speed, R.string.player_speed, "${state.speed}×") { onNavigate(PlayerSheet.Speed) }
+                NavRow(
+                    Icons.Rounded.AutoFixHigh,
+                    R.string.upscale_title,
+                    state.upscale.active?.label ?: stringResource(if (state.upscale.mode == dev.emil.hikari.core.data.playback.UpscaleMode.Off) R.string.upscale_off else R.string.upscale_standby),
+                ) { onNavigate(PlayerSheet.Upscale) }
+            }
+            PlayerSheet.Upscale -> {
+                SheetTitle(R.string.upscale_title)
+                UpscaleSheetContent(state.upscale, onUpscaleMode, onUpscaleFilter, onSharpness, onCompare)
             }
             PlayerSheet.Quality -> {
                 SheetTitle(R.string.player_quality)

@@ -1,5 +1,6 @@
 package dev.emil.hikari.core.data.playback
 
+import dev.emil.hikari.core.api.playback.SoftSubtitle
 import dev.emil.hikari.core.api.playback.AudioVersion
 import dev.emil.hikari.core.api.playback.PlayInfo
 import dev.emil.hikari.core.api.playback.PlaybackApi
@@ -156,6 +157,7 @@ class RoutingLeaseBackend(
  */
 object DemoPlayback {
     const val WIDEVINE_TEST_ID = "DEBUG-WIDEVINE-TEST"
+    const val DEMO_ASS_URL = "asset:///subs/hikari_demo_de.ass"
     const val CLEAR_MANIFEST = "https://storage.googleapis.com/wvmedia/clear/h264/tears/tears.mpd"
     const val WIDEVINE_MANIFEST = "https://storage.googleapis.com/wvmedia/cenc/h264/tears/tears.mpd"
     const val WIDEVINE_LICENSE = "https://proxy.uat.widevine.com/proxy?video_id=2015_tears&provider=widevine_test"
@@ -193,7 +195,8 @@ object DemoPlayback {
                 token = VideoToken("local"),
                 audioLocale = if (contentId.endsWith("-DE")) "de-DE" else "ja-JP",
                 hardSubs = if (test) emptyMap() else mapOf("de-DE" to CLEAR_MANIFEST, "en-US" to CLEAR_MANIFEST),
-                softSubs = emptyList(),
+                // own ASS test file (invented text) for the libass renderer
+                softSubs = if (test) emptyList() else listOf(SoftSubtitle("de-DE", "ass", DEMO_ASS_URL)),
                 versions = if (test) emptyList() else listOf(
                     AudioVersion(original, "ja-JP", original = true),
                     AudioVersion("$original-DE", "de-DE", original = false),

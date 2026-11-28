@@ -249,7 +249,7 @@ private fun MainNavHost(nav: NavHostController, isDemo: Boolean, motion: HikariM
                 }
                 composable<SettingsRoute> {
                     CompositionLocalProvider(LocalNavAnimatedScope provides this) {
-                        SettingsScreen(isDemo = isDemo, onOpenApiShapes = { nav.navigate(ApiShapesRoute) }, onOpenSeries = { nav.navigate(it) })
+                        SettingsScreen(isDemo = isDemo, onOpenApiShapes = { nav.navigate(ApiShapesRoute) }, onOpenSeries = { nav.navigate(it) }, onOpenLicenses = { nav.navigate(LicensesRoute) })
                     }
                 }
                 composable<DetailRoute>(
@@ -261,6 +261,9 @@ private fun MainNavHost(nav: NavHostController, isDemo: Boolean, motion: HikariM
                     CompositionLocalProvider(LocalNavAnimatedScope provides this) {
                         DetailScreen(route = backStackEntry.toRoute(), onBack = { nav.popBackStack() })
                     }
+                }
+                composable<LicensesRoute> {
+                    dev.emil.hikari.ui.about.LicensesScreen(onBack = { nav.popBackStack() })
                 }
                 if (BuildDebugTools.available) {
                     composable<ApiShapesRoute> {
