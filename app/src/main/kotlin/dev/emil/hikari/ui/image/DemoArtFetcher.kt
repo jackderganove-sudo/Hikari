@@ -43,7 +43,7 @@ class DemoArtFetcher(private val uri: Uri) : Fetcher {
     }
 
     private fun render(w: Int, h: Int, hue: Float, variant: Int, kind: String): Bitmap {
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val bmp = androidx.core.graphics.createBitmap(w, h)
         val c = Canvas(bmp)
         val rnd = Random(variant * 7919 + hue.toInt())
         val p = Paint(Paint.ANTI_ALIAS_FLAG)

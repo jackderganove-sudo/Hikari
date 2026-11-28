@@ -6,6 +6,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.core.net.toUri
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -179,7 +180,7 @@ class PlayerEngine(
             val mime = if (softSub.format == "ass" || softSub.format == "ssa") MimeTypes.TEXT_SSA else MimeTypes.TEXT_VTT
             builder.setSubtitleConfigurations(
                 listOf(
-                    MediaItem.SubtitleConfiguration.Builder(android.net.Uri.parse(softSub.url))
+                    MediaItem.SubtitleConfiguration.Builder(softSub.url.toUri())
                         .setMimeType(mime)
                         .setLanguage(softSub.locale)
                         .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)

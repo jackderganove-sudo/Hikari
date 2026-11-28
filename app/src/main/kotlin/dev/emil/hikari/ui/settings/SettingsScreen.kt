@@ -263,7 +263,7 @@ fun SettingsScreen(isDemo: Boolean, onOpenApiShapes: () -> Unit, onOpenSeries: (
                 LabeledChoices(stringResource(R.string.settings_skip_intro), skipOptions, ps.skipIntro) { m -> vm.updatePlayer { it.copy(skipIntro = m) } }
                 LabeledChoices(stringResource(R.string.settings_skip_credits), skipOptions, ps.skipCredits) { m -> vm.updatePlayer { it.copy(skipCredits = m) } }
                 SwitchRow(stringResource(R.string.settings_autoplay), stringResource(R.string.settings_autoplay_desc), ps.autoplayNext) { v -> vm.updatePlayer { it.copy(autoplayNext = v) } }
-                val auto = stringResource(R.string.player_quality_auto)
+                val auto = stringResource(R.string.quality_auto_short) // four options in one row: keep it short
                 LabeledChoices(
                     stringResource(R.string.settings_quality_wifi),
                     listOf(0 to auto, 1080 to "1080p", 720 to "720p", 480 to "480p"),

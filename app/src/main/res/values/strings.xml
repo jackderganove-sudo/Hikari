@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Hikari</string>
     <string name="unofficial_hint">Inoffizieller Client. Nicht mit Crunchyroll verbunden.</string>
 
@@ -37,7 +37,7 @@
     <string name="home_empty">Hier ist noch nichts. Zieh nach unten, um zu aktualisieren.</string>
     <string name="home_offline_banner">Offline – du siehst gespeicherte Inhalte.</string>
     <string name="home_details">Details</string>
-    <string name="remaining_minutes">noch %1$d Min.</string>
+    <string name="remaining_minutes" tools:ignore="PluralsCandidate">noch %1$d Min.</string>
     <string name="demo_badge">Demo</string>
 
     <!-- Search -->
@@ -55,11 +55,15 @@
     <string name="detail_seasons">Staffeln</string>
     <string name="detail_season_n">Staffel %1$s</string>
     <string name="detail_episode_n">Folge %1$s</string>
-    <string name="detail_minutes">%1$d Min.</string>
+    <string name="detail_minutes" tools:ignore="PluralsCandidate">%1$d Min.</string>
     <string name="detail_no_episodes">Für diese Staffel sind keine Folgen verfügbar.</string>
     <string name="detail_watched">Gesehen</string>
     <string name="detail_premium">Premium</string>
-    <string name="detail_episodes_count">%1$d Folgen</string>
+    <plurals name="detail_episodes_count">
+        <item quantity="one">%1$d Folge</item>
+        <item quantity="other">%1$d Folgen</item>
+    </plurals>
+    <string name="quality_auto_short">Auto</string>
     <string name="detail_simulcast">Simulcast</string>
     <string name="detail_dub">Synchro</string>
     <string name="detail_sub">Untertitel</string>
@@ -199,7 +203,6 @@
     <string name="library_local_progress">Lokaler Stand</string>
 
     <!-- AniList -->
-    <string name="anilist">AniList</string>
     <string name="settings_tracker">Tracker</string>
     <string name="anilist_not_configured">AniList zuerst unter Profil → Tracker einrichten.</string>
     <string name="anilist_setup_title">AniList einmalig einrichten</string>
@@ -234,8 +237,6 @@
     <string name="anilist_suggestion">Vorschlag: %1$s</string>
     <string name="anilist_remap">Neu zuordnen</string>
     <string name="anilist_settings_desc">Gesehene Folgen optional mit deinem AniList-Konto abgleichen. Gilt nur für dieses Hikari-Profil.</string>
-    <string name="anilist_client_id">AniList-Client-ID</string>
-    <string name="anilist_client_id_help">Im AniList-Entwicklerbereich anlegen, Redirect-URL: hikari://anilist</string>
     <string name="anilist_connect">Mit AniList verbinden</string>
     <string name="anilist_reconnect">AniList neu verbinden</string>
     <string name="anilist_reconnect_desc">Die Anmeldung ist abgelaufen. Ausstehende Einträge bleiben gespeichert und werden nach dem Verbinden gesendet.</string>
@@ -270,7 +271,6 @@
     <string name="anilist_mapping_for">Staffel: %1$s</string>
     <string name="anilist_mapping_search">Auf AniList suchen</string>
     <string name="anilist_mapping_none">Keine Zuordnung</string>
-    <string name="anilist_mapping_confirm">Bestätigen</string>
     <string name="anilist_mapping_current">Aktuell</string>
     <string name="anilist_mapping_link">Crunchyroll-Link</string>
     <string name="anilist_mapping_empty">Keine Treffer.</string>
@@ -280,7 +280,7 @@
         <item quantity="other">%1$d Folgen</item>
     </plurals>
     <string name="anilist_confidence">%1$d %%</string>
-    <string name="anilist_ask_sync">Folge %1$d bei AniList eintragen?</string>
+    <string name="anilist_ask_sync" tools:ignore="PluralsCandidate">Folge %1$d bei AniList eintragen?</string>
     <string name="anilist_ask_rewatch">„%1$s“ als Rewatch eintragen?</string>
     <string name="anilist_yes">Eintragen</string>
     <string name="anilist_no">Nein</string>

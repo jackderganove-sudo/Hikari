@@ -50,6 +50,9 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.zIndex
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -169,15 +172,27 @@ private fun <T> RefreshableList(
 ) {
     val pull = rememberPullToRefreshState()
     val refreshing = (state as? UiState.Content)?.refreshing == true
+    // the big indicator only answers a pull; background refreshes (cache shown, network
+    // loading) get a thin bar instead of a spinner on top of the first card
+    var pulled by remember { mutableStateOf(false) }
+    LaunchedEffect(refreshing) { if (!refreshing) pulled = false }
     PullToRefreshBox(
-        isRefreshing = refreshing,
-        onRefresh = onRefresh,
+        isRefreshing = refreshing && pulled,
+        onRefresh = { pulled = true; onRefresh() },
         state = pull,
         indicator = {
-            PullToRefreshDefaults.LoadingIndicator(state = pull, isRefreshing = refreshing, modifier = Modifier.align(Alignment.TopCenter))
+            PullToRefreshDefaults.LoadingIndicator(state = pull, isRefreshing = refreshing && pulled, modifier = Modifier.align(Alignment.TopCenter))
         },
         modifier = Modifier.fillMaxSize(),
     ) {
+        androidx.compose.animation.AnimatedVisibility(
+            refreshing && !pulled,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.TopCenter).zIndex(1f),
+        ) {
+            LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(3.dp), strokeCap = StrokeCap.Round, gapSize = 0.dp)
+        }
         when (state) {
             UiState.Loading -> ListSkeleton()
             UiState.Empty -> LazyColumn(Modifier.fillMaxSize()) { item { EmptyState(emptyText, Modifier.padding(top = 48.dp)) } }

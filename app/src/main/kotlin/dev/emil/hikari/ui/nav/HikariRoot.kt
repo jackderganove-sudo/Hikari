@@ -47,7 +47,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -137,7 +136,8 @@ private fun MainScaffold(isDemo: Boolean) {
     val entry by nav.currentBackStackEntryAsState()
     val destination = entry?.destination
     val showBar = destination == null || tabs.any { destination.hasRoute(it.routeClass) }
-    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val wide = with(density) { androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toDp() } >= 600.dp
 
     AniListLoginResults(snackbar)
     CompositionLocalProvider(LocalSnackbar provides snackbar) {

@@ -164,8 +164,15 @@ class LibraryRepository(
             emit(Snapshot(null, refreshing = false, error = ApiException.ProfilePinRequired(), owner = owner))
             return@flow
         }
+        val cachedValue = cache.get(owner, "library:history-v2", LibraryHistory.serializer())
         cached("library:history-v2", LibraryHistory.serializer()) { o ->
-            val cloud = if (o.isDemo) demoHistory() else api.watchHistoryAll()
+            val cloud = if (o.isDemo) demoHistory() else api.watchHistoryAll(onPage = { soFar ->
+                // first load (nothing cached): show each page as it arrives instead of waiting for all
+                if (cachedValue == null && session.state.value.owner == o) {
+                    val partial = LibraryLogic.mergeHistory(soFar, progress.localAll(o, soFar.map { it.episode.id }))
+                    emit(Snapshot(LibraryHistory(partial), refreshing = true, owner = o))
+                }
+            })
             val entries = LibraryLogic.mergeHistory(cloud, progress.localAll(o, cloud.map { it.episode.id }))
             val counts = if (o.isDemo) {
                 DemoContent.series.associate { it.id to (it.episodeCount ?: 0) }

@@ -145,6 +145,8 @@ class CrunchyrollApi(
         maxPages: Int = 50,
         /** Stop early once the loaded items are enough (e.g. enough distinct series for "Weiterschauen"). */
         enough: (List<HistoryItem>) -> Boolean = { false },
+        /** Called with everything loaded so far after each page (progressive display). */
+        onPage: suspend (List<HistoryItem>) -> Unit = {},
     ): List<HistoryItem> {
         val all = mutableListOf<HistoryItem>()
         var page = 1
@@ -158,6 +160,7 @@ class CrunchyrollApi(
             }
             all += p.items
             if (!p.hasNext || enough(all)) break
+            onPage(all.toList())
             query = p.nextQuery
             page++
         }

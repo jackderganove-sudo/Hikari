@@ -2,7 +2,7 @@ package dev.emil.hikari.ui.anilist
 
 import android.content.ActivityNotFoundException
 import android.content.Context
-import android.net.Uri
+import androidx.core.net.toUri
 import android.text.format.DateFormat
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.animation.AnimatedContent
@@ -158,7 +158,7 @@ class AniListSettingsViewModel(
 
 /** Opens the AniList authorize page in a Custom Tab (the token never passes through a WebView). */
 fun openAniListLogin(context: Context, url: String): Boolean = try {
-    CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(context, Uri.parse(url))
+    CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(context, url.toUri())
     true
 } catch (e: ActivityNotFoundException) {
     false

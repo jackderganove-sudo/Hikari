@@ -819,7 +819,6 @@ class PlayerViewModel(
         player.removeListener(listener)
         player.release()
         runCatching { engine.assHandler?.release() }
-        super.onCleared()
     }
 
     companion object {

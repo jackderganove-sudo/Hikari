@@ -281,7 +281,7 @@ private fun Header(
                 summary?.let { s ->
                     val meta = listOfNotNull(
                         page.detail.launchYear?.toString(),
-                        s.episodeCount?.let { stringResource(R.string.detail_episodes_count, it) },
+                        s.episodeCount?.let { androidx.compose.ui.res.pluralStringResource(R.plurals.detail_episodes_count, it, it) },
                         s.maturityRatings.firstOrNull()?.let { "FSK $it" },
                     ).joinToString(" · ")
                     if (meta.isNotEmpty()) {

@@ -11,6 +11,7 @@ import dev.emil.hikari.core.data.playback.ProgressRepository
 import dev.emil.hikari.core.api.UpNextEntry
 import dev.emil.hikari.core.model.Episode
 import dev.emil.hikari.core.model.Playhead
+import io.ktor.client.engine.mock.respond
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -242,4 +243,32 @@ class ContinueWatchingTest {
         assertIs<ContinueDecision.Done>(ContinueWatchingLogic.following(e5, UpNextEntry(ep("E5-de", canonical = e5.canonicalId, n = 5), Playhead("E5-de", 0, false), true)))
         assertIs<ContinueDecision.Done>(ContinueWatchingLogic.following(e5, null))
     }
+
+    @Test
+    fun historyShowsTheFirstPageBeforeAllPagesAreLoaded() = runTest {
+        val env = TestEnv()
+        env.serveCredentials()
+        env.json("/auth/v1/token", tokenJson())
+        env.json("/accounts/v1/me/multiprofile", PROFILES_ONE)
+        env.session.login("me@example.invalid", "pw".toCharArray())
+        val p1 = listOf(historyItem(sg[3], 1440, true, "2026-11-26T21:00:00Z"))
+        val p2 = listOf(historyItem(cl1, 300, false, "2026-11-20T20:00:00Z"))
+        env.on("/content/v2/$ACCOUNT/watch-history") { req ->
+            val body = if (req.url.parameters["page"] == "2") """{"data":[${p2.single()}],"meta":{"next_page":""}}"""
+            else """{"data":[${p1.single()}],"meta":{"next_page":"?page=2&page_size=100"}}"""
+            respond(body, io.ktor.http.HttpStatusCode.OK, io.ktor.http.headersOf("Content-Type", "application/json"))
+        }
+        val lib = LibraryRepository(env.session.api, env.session, env.cache, ProgressRepository(env.db.playheadDao()), ApplicationScope(backgroundScope))
+        val snaps = lib.history().toList()
+        val partial = snaps.first { it.value != null }
+        assertTrue(partial.refreshing, "intermediate state while loading")
+        assertEquals(listOf("SG04"), partial.value!!.entries.map { it.episode.id }, "page 1 shown first")
+        assertEquals(listOf("SG04", "CL01"), snaps.last().value!!.entries.map { it.episode.id })
+        assertFalse(snaps.last().refreshing)
+        // second time: the cache is shown first, no intermediate page states
+        val again = lib.history().toList()
+        assertEquals(2, again.first().value!!.entries.size)
+        assertEquals(2, again.size)
+    }
 }
+
