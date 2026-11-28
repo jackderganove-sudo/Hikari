@@ -33,6 +33,8 @@ import io.ktor.http.URLBuilder
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLPathPart
 import io.ktor.http.takeFrom
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -87,6 +89,63 @@ class PlaybackApi(
             ),
             drmUrl = dto.drm?.drmUrl?.takeIf { it.startsWith("https://") },
             accountId = session.accountId,
+        )
+    }
+
+    /**
+     * Debug feasibility check (iOS/FairPlay): requests the play path `{device}/{platform}` exactly
+     * once with the current identity, reads only the HLS master playlist (no segments, no keys),
+     * and releases the lease immediately. Never retries; never throws for HTTP errors.
+     */
+    suspend fun probePlayPath(contentId: String, device: String, platform: String): PlayPathProbe {
+        val path = "$device/$platform"
+        val session = tokens.validSession()
+        val response = transport {
+            http.request("$base/playback/v3/${contentId.path()}/${device.path()}/${platform.path()}/play") {
+                method = HttpMethod.Get
+                authHeaders(session)
+            }
+        }
+        val status = response.status.value
+        val text = response.textOrEmpty()
+        val obj = runCatching { HikariJson.parseToJsonElement(text) as? JsonObject }.getOrNull()
+        if (status !in 200..299 || obj == null) {
+            val code = obj?.let { o -> listOf("code", "error", "message").firstNotNullOfOrNull { k -> (o[k] as? JsonPrimitive)?.contentOrNull } }
+            return PlayPathProbe(path, status, errorCode = code?.take(80) ?: "HTTP $status", responseKeys = obj?.keys?.sorted().orEmpty())
+        }
+        val dto = runCatching { HikariJson.decodeFromJsonElement(PlayDto.serializer(), obj) }.getOrNull()
+        val providers = buildList {
+            dto?.drm?.name?.takeIf { it.isNotBlank() }?.let { add(it) }
+            (obj["drms"] as? kotlinx.serialization.json.JsonArray)?.forEach { e ->
+                ((e as? JsonObject)?.get("name") as? JsonPrimitive)?.contentOrNull?.let { add(it) }
+            }
+        }.distinct()
+        val manifest = dto?.url.orEmpty()
+        val kind = manifest.takeIf { it.isNotBlank() }?.let(PlayPathProbeParser::manifestKind)
+        var keys = Triple(emptyList<String>(), emptyList<String>(), emptyList<String>())
+        val info = if (dto != null && dto.token.isNotBlank()) {
+            PlayInfo(contentId, manifest, VideoToken(dto.token), dto.audioLocale, emptyMap(), emptyList(), emptyList(), StreamSessionInfo(60, 600, true), null, session.accountId)
+        } else null
+        if (kind == "m3u8" && info != null) {
+            // the master playlist only (text); segments and keys are never fetched
+            keys = runCatching {
+                val playlist = transport { http.request(manifestUrl(info)) { method = HttpMethod.Get } }
+                PlayPathProbeParser.hlsKeys(playlist.textOrEmpty())
+            }.getOrDefault(keys)
+        }
+        val released = info?.let { runCatching { withContext(NonCancellable) { release(it) } }.isSuccess }
+        return PlayPathProbe(
+            path = path,
+            httpStatus = status,
+            responseKeys = obj.keys.sorted(),
+            manifestKind = kind,
+            manifestHost = manifest.takeIf { it.isNotBlank() }?.let(PlayPathProbeParser::host),
+            drmProviders = providers,
+            licenseEndpoint = dto?.drm?.drmUrl?.takeIf { it.startsWith("https://") }?.let(PlayPathProbeParser::endpoint),
+            hlsKeyMethods = keys.first,
+            hlsKeyFormats = keys.second,
+            hlsKeyUriSchemes = keys.third,
+            leaseReleased = released,
         )
     }
 

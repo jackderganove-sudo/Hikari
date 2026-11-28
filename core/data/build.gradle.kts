@@ -15,7 +15,8 @@ kotlin {
         minSdk = 26
         withHostTest {}
     }
-    // iosArm64() – später für iOS
+    iosArm64()
+    iosSimulatorArm64()
 
     compilerOptions {
         optIn.add("kotlin.uuid.ExperimentalUuidApi")
@@ -49,4 +50,6 @@ room {
 dependencies {
     add("kspJvm", libs.room.compiler)
     add("kspAndroid", libs.room.compiler)
+    add("kspIosArm64", libs.room.compiler)
+    add("kspIosSimulatorArm64", libs.room.compiler)
 }

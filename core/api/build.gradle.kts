@@ -6,7 +6,8 @@ plugins {
 kotlin {
     jvmToolchain(21)
     jvm()
-    // iosArm64() – später für iOS
+    iosArm64()
+    iosSimulatorArm64()
 
     compilerOptions {
         optIn.add("kotlin.uuid.ExperimentalUuidApi")
